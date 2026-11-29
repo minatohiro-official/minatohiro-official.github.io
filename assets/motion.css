@@ -1,0 +1,52 @@
+/* 湊音ヒロ公式サイト — 動きの追加レイヤー
+   (index.html 本体とは分離。消したいときは index.html の link / script の2行を外すだけ) */
+
+/* ① スクロールで順番にふわっと出る(フェードアップ+スタッガー) */
+.rv{opacity:0;transform:translateY(24px);transition:opacity .9s cubic-bezier(.16,1,.3,1) var(--d,0s),transform .9s cubic-bezier(.16,1,.3,1) var(--d,0s)}
+.rv.rv-in{opacity:1;transform:none}
+
+/* ② ファーストビューの見出しを1字ずつ下から出す(スプリットテキスト) */
+.hero h1 .sp{display:inline-block;opacity:0;transform:translateY(.55em);filter:blur(6px)}
+.hero.split-go h1 .sp{animation:sp-in 1s cubic-bezier(.16,1,.3,1) forwards;animation-delay:calc(var(--i)*.075s)}
+@keyframes sp-in{to{opacity:1;transform:none;filter:blur(0)}}
+.hero.sp-wait .eyebrow,.hero.sp-wait .message,.hero.sp-wait .actions{opacity:0;transform:translateY(14px)}
+.hero.sp-wait.split-go .eyebrow,.hero.sp-wait.split-go .message,.hero.sp-wait.split-go .actions{animation:sp-fade .9s cubic-bezier(.16,1,.3,1) forwards}
+.hero.sp-wait.split-go .eyebrow{animation-delay:.05s}
+.hero.sp-wait.split-go .message{animation-delay:.95s}
+.hero.sp-wait.split-go .actions{animation-delay:1.2s}
+@keyframes sp-fade{to{opacity:1;transform:none}}
+
+/* ③ 読了バー(ページの一番上に細い金の線) */
+.read-bar{position:fixed;z-index:30;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#c9a563,#bfeaff);transform:scaleX(0);transform-origin:left;pointer-events:none}
+
+/* ④ 申込・誘導ボタンに時々光が走る(シャイン) */
+.actions .fan-room-cta{position:relative;overflow:hidden}
+.actions .fan-room-cta::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,#ffffff38,transparent);transform:skewX(-18deg);animation:shine 6s ease-in-out 2.5s infinite;pointer-events:none}
+@keyframes shine{0%,62%{left:-60%}100%{left:130%}}
+
+/* ⑤ ホバーで少し浮く(マウスのある環境だけ) */
+@media(hover:hover){
+  .music-card,.live-card,.cards>a,.featured-card{transition:translate .4s cubic-bezier(.16,1,.3,1),box-shadow .4s,border-color .4s}
+  .music-card:hover,.live-card:hover,.cards>a:hover,.featured-card:hover{translate:0 -4px;box-shadow:0 16px 44px #0009;border-color:#c9a56388}
+}
+
+/* ⑥ ライブ写真・会場写真だけゆっくり寄っていく(ケンバーンズ) */
+.hero .live,.hero .crowd,.hero .stage-photo{animation:fade 24s infinite ease-in-out,kenburns 24s infinite linear}
+.hero .live{animation-delay:6s}
+.hero .crowd{animation-delay:12s}
+.hero .stage-photo{animation-delay:18s}
+@keyframes kenburns{0%{transform:scale(1)}100%{transform:scale(1.07)}}
+
+/* ⑦ 世界観(泡)に合わせた、ごく薄い泡がゆっくり昇る */
+.bubbles{position:absolute;z-index:2;inset:0;overflow:hidden;pointer-events:none}
+.bubbles i{position:absolute;bottom:-40px;border-radius:50%;border:1px solid #bfeaff55;background:radial-gradient(circle at 32% 28%,#ffffff40,#bfeaff12 55%,transparent 70%);opacity:0;animation:bubble-rise var(--t,20s) linear var(--dl,0s) infinite}
+@keyframes bubble-rise{0%{transform:translate3d(0,0,0);opacity:0}10%{opacity:.9}50%{transform:translate3d(var(--sw,14px),-55svh,0)}90%{opacity:.7}100%{transform:translate3d(calc(var(--sw,14px)*-1),-115svh,0);opacity:0}}
+
+/* 動きが苦手な人向け: すべて静止して普通に表示 */
+@media(prefers-reduced-motion:reduce){
+  .rv{opacity:1!important;transform:none!important;transition:none!important}
+  .hero h1 .sp,.hero .eyebrow,.hero .message,.hero .actions{opacity:1!important;transform:none!important;filter:none!important;animation:none!important}
+  .actions .fan-room-cta::after,.bubbles{display:none}
+  .hero .live,.hero .crowd,.hero .stage-photo{animation:none;opacity:0}
+  .read-bar{display:none}
+}
