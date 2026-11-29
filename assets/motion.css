@@ -37,16 +37,11 @@
 .hero .stage-photo{animation-delay:18s}
 @keyframes kenburns{0%{transform:scale(1)}100%{transform:scale(1.07)}}
 
-/* ⑦ 世界観(泡)に合わせた、ごく薄い泡がゆっくり昇る */
-.bubbles{position:absolute;z-index:2;inset:0;overflow:hidden;pointer-events:none}
-.bubbles i{position:absolute;bottom:-40px;border-radius:50%;border:1px solid #bfeaff55;background:radial-gradient(circle at 32% 28%,#ffffff40,#bfeaff12 55%,transparent 70%);opacity:0;animation:bubble-rise var(--t,20s) linear var(--dl,0s) infinite}
-@keyframes bubble-rise{0%{transform:translate3d(0,0,0);opacity:0}10%{opacity:.9}50%{transform:translate3d(var(--sw,14px),-55svh,0)}90%{opacity:.7}100%{transform:translate3d(calc(var(--sw,14px)*-1),-115svh,0);opacity:0}}
-
 /* 動きが苦手な人向け: すべて静止して普通に表示 */
 @media(prefers-reduced-motion:reduce){
   .rv{opacity:1!important;transform:none!important;transition:none!important}
   .hero h1 .sp,.hero .eyebrow,.hero .message,.hero .actions{opacity:1!important;transform:none!important;filter:none!important;animation:none!important}
-  .actions .fan-room-cta::after,.bubbles{display:none}
+  .actions .fan-room-cta::after{display:none}
   .hero .live,.hero .crowd,.hero .stage-photo{animation:none;opacity:0}
   .read-bar{display:none}
 }

@@ -114,27 +114,6 @@
     update();
   }
 
-  /* ⑦ 泡 */
-  function setupBubbles() {
-    var hero = document.querySelector('.hero');
-    if (!hero || reduce) return;
-    var box = document.createElement('div');
-    box.className = 'bubbles';
-    box.setAttribute('aria-hidden', 'true');
-    var count = window.innerWidth < 600 ? 8 : 14;
-    for (var i = 0; i < count; i++) {
-      var b = document.createElement('i');
-      var size = 6 + Math.random() * 20;
-      b.style.width = b.style.height = size.toFixed(1) + 'px';
-      b.style.left = (Math.random() * 100).toFixed(1) + '%';
-      b.style.setProperty('--t', (16 + Math.random() * 14).toFixed(1) + 's');
-      b.style.setProperty('--dl', (-Math.random() * 24).toFixed(1) + 's');
-      b.style.setProperty('--sw', (8 + Math.random() * 22).toFixed(0) + 'px');
-      box.appendChild(b);
-    }
-    hero.appendChild(box);
-  }
-
   /* ⑧ 累計来訪者数をカウントアップ(数字が入ったら、フッターが見えたときに一度だけ) */
   function setupCountUp() {
     var box = document.querySelector('.site-visitors .counterapi');
@@ -170,7 +149,6 @@
 
   function init() {
     setupSplit();
-    setupBubbles();
     setupReadBar();
     setupReveal();
     setupCountUp();
