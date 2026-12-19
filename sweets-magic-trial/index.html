@@ -195,16 +195,30 @@ function prize(mode,u){
  }else throw Error('mode')
  return Object.freeze({next,amount,vstock,sets:amount===300?1:amount/500,rounds:amount===300?2:4})
 }
+// At 99% reliability there is one losing seven reach for 99 winning ones.
+// Keep every original win. Allocate the rare misses only across SP and SPSP
+// in proportion to their win weights. The duel has a separate reach pool.
+const sevenTrust=.99
+function sevenMissFraction(mode,kind){
+ const ratio=(1-sevenTrust)/(sevenTrust*(odds[mode]-1))
+ if(mode==='final')return ratio
+ if(kind!==3&&kind!==4)return 0
+ const matchShare=wins[kind]/(wins[3]+wins[4])
+ return ratio*matchShare/(misses[kind]/10000)
+}
+function isSevenReach(r){return r?.kind>0&&r.digits[0]==='7'&&r.digits[4]==='7'}
 function drawResult(heldCount,rng=randomDraw,mode='normal'){
  if(heldCount<1||heldCount>4||!odds[mode])throw RangeError('抽選条件')
  const hit=rng()<1/odds[mode]
  const award=hit?prize(mode,rng()):null
- const left=1+Math.floor(rng()*9)
+ const faceRoll=rng()*9
+ let left=1+Math.floor(faceRoll)
  const weights=hit?wins:misses
  const duel=mode==='final',fast=mode!=='normal'
  const equal=duel||hit||rng()>=weights[0]/10000
- const right=equal?left:1+(left+Math.floor(rng()*8))%9
- const middle=hit?left:equal?1+(left+(rng()<.5?7:9))%9:1+Math.floor(rng()*9)
+ // Preserve the order and number of RNG calls, including on ordinary misses.
+ const rightRoll=equal?0:rng()
+ const midRoll=hit?0:rng()
  let kind=0
  if(duel)kind=3
  else if(equal){
@@ -212,6 +226,15 @@ function drawResult(heldCount,rng=randomDraw,mode='normal'){
   kind=1
   while(kind<5&&x>=weights[kind])x-=weights[kind++]
  }
+ if(equal&&!hit&&left===7){
+  const keep=sevenMissFraction(mode,kind),fraction=faceRoll-6
+  if(fraction>=keep){
+   const slot=1+Math.floor((fraction-keep)*8/(1-keep))
+   left=slot>=7?slot+1:slot
+  }
+ }
+ const right=equal?left:1+(left+Math.floor(rightRoll*8))%9
+ const middle=hit?left:equal?1+(left+(midRoll<.5?7:9))%9:1+Math.floor(midRoll*9)
  const seconds=duel?25:fast?fastSeconds[kind]:kind===0&&heldCount>=3?3:durations[kind]
  const route=duel?'final':kind===3?['tower','claw','parfait'][(total+1)%3]:kind===4?'catch':kind===5?'live':'plain'
  return freezeSpin({hit,digits:[left,middle,right].join('-'),kind,pattern:duel?'スイーツ決戦':names[kind],seconds,fast,route,award,mode})
@@ -1141,6 +1164,31 @@ function machineName(){
  }
  g.restore()
 }
+// One gold cue when the outside symbols settle. No extra symbols or music.
+function sevenGlow(age,duration,caption=true,y=125){
+ if(age<0||age>=duration)return
+ const f=age/duration,amp=ease(age/.09)*ease((duration-age)/.23)
+ rim(age,gold(68,265),amp*.94)
+ g.save();g.globalAlpha=amp
+ if(caption){
+  const z=1+.17*Math.sin(Math.PI*sat(age/.32))
+  g.translate(180,y);g.scale(z,z)
+  for(const sign of [-1,1]){
+   flare(sign*64,0,41,'#ffcf4ca6')
+   sparkle(sign*(74+7*Math.sin(Math.PI*f)),0,5,'#fffee1')
+  }
+  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
+  g.font='900 23px "Noto Sans CJK JP",sans-serif'
+  g.transform(1,-.045,-.07,1,0,0)
+  for(const [w,c,h] of [[8,'#6a1634',2],[6,'#ffe189',0],[4,'#a11922',0]]){
+   g.strokeStyle=c;g.lineWidth=w;g.strokeText('超激アツ！',3,h)
+  }
+  g.fillStyle=grad(-11,22,'#fffce1','#fff9cf','#ffcf38','#fff4ae')
+  g.fillText('超激アツ！',3,0)
+  sparkle(-61+122*ease(f),-10,5.5,'#fffde8')
+ }
+ g.restore()
+}
 function heading(title,hot){
  if(!title)return
  g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
@@ -1277,6 +1325,7 @@ function cue(){
  if(active?.route==="final")return
  if(!active||called===active||active.kind===0||active.seconds-remaining/240<rightAt(active))return
  called=active
+ if(isSevenReach(active)&&active.kind!==5)playClip('glint',.5,.09)
  if(active.kind===5){playClip('glint',.34);return}
  playClip('reach',active.kind>=3?.39:.61)
  
@@ -1668,7 +1717,10 @@ function duelLCD(t){
    ripple(180,274,age,112);spray(age,180,250)
    const v=age/(20.6-(t-age))
    fanLines(t,180,y,.34+.54*sat(v),true)
-   if(age>.35)duelNumbers(r,t,276,42,false)
+   if(age>.35){
+    duelNumbers(r,t,276,42,false)
+    if(isSevenReach(r))sevenGlow(t-17.05,1.25,false)
+   }
   }
  }
  if(w&&(!pressed||w!==5)){
@@ -3086,7 +3138,7 @@ function teaRun(){
  if(!teaTick)playClip('early',.265)
  if(n===315||n===532)playClip('stop',.31)
  if(n===346&&!round)playClip('glint',.42)
- if(n===556)playClip('reach',.25,0,.92)
+ if(n===556){playClip('reach',.25,0,.92);if(isSevenReach(active))playClip('glint',.4,.05)}
  if(n===711)playClip('fall',.39,0,.49)
  if(n===807){
   playClip('slam',.54,0,.67);playClip('glint',.6,.13)
@@ -3113,7 +3165,10 @@ function teaChainLCD(){
  const z=round?2:1,edge=Number(active.digits[0])
  g.save();panel();g.clip();backdrop(t,a>=0?round?5:4:round?4:0)
  if(a>=0){rays(180,216,t*1.4);fanLines(t,180,215,.69)}
- if(t>=2.22&&a<0)ribbonText('リーチ！',111,19)
+ if(t>=2.22&&a<0){
+  if(isSevenReach(active))sevenGlow(t-2.22,1.14,true,117)
+  else ribbonText('リーチ！',111,19)
+ }
  if(round&&t<2.22)prismTitle('×2',180,109,25)
  for(let i=0;i<3;i++){
   const end=[1.31,3.36,2.22][i],from=round?[edge,5,edge][i]:Number((previous?.digits||"1-2-3")[i*2])
@@ -3495,7 +3550,13 @@ function lcd(){
  let r=active||previous||{digits:'1-2-3',kind:0,seconds:6}
  let t=r.seconds-(active?remaining/240:0),p=phase(r,t),ns=r.digits.split('-').map(Number)
  g.save();panel();g.clip()
- if(active&&r.kind===5){filmLCD(r,t,p,ns);g.restore();return}
+ if(active&&r.kind===5){
+  filmLCD(r,t,p,ns)
+  if(isSevenReach(r))sevenGlow(t-rightAt(r),.7,false)
+  g.restore();return
+ }
+ const age7=active&&p.reach&&isSevenReach(r)?t-rightAt(r):-1
+ const gold7=age7>=0&&age7<(r.fast?.9:1.72)
  backdrop(t,p.tier)
  if(p.tier>=2||rush){g.save();g.globalAlpha=.36;rays(180,228,t*.32);g.restore()}
  if(p.tier>=3&&(r.fast?t>=r.seconds*.49+2.11/2.1:t>=13)&&!(p.tier===5&&!r.fast)&&!isArcade(r)&&(p.tier===5||r.fast||t<13.35||t>r.seconds-1.55||p.tier===4&&t<26.2))candyScene(t,p.tier)
@@ -3506,9 +3567,9 @@ function lcd(){
  g.save()
  const logoU=dropTime(active)
  if(logoU>=0&&logoU<2.11)g.globalAlpha=1-Math.max(0,Math.min(1,(logoU-.12)*5,(2.11-logoU)*4))
- if(!(r.hit&&p.end&&active)&&!(active&&!r.fast&&isArcade(r)&&t>=13&&t<18.22)&&!(r.kind===5&&t>=rightAt(r)&&t<liveStart(r)))heading(title,p.reach)
+ if(!gold7&&!(r.hit&&p.end&&active)&&!(active&&!r.fast&&isArcade(r)&&t>=13&&t<18.22)&&!(r.kind===5&&t>=rightAt(r)&&t<liveStart(r)))heading(title,p.reach)
  g.restore()
- if(p.reach)for(let x of [104,256])bulb(x,139,3.5+Math.sin(t*9),'#ff477d')
+ if(p.reach&&!gold7)for(let x of [104,256])bulb(x,139,3.5+Math.sin(t*9),'#ff477d')
  if(p.tier===4){g.lineWidth=4;g.strokeStyle='#d4a030';panel();g.stroke()}
  const layout=reachLayout(r,t)
  gameScenes(r,t,layout)
@@ -3523,6 +3584,7 @@ function lcd(){
  if(active&&r.chain>1&&t<3.4)prismTitle('×'+r.chain,180,110,25)
  overlayFX(r,t,p)
  if(active)eventLayer(r,t,p)
+ if(gold7)sevenGlow(age7,r.fast?.9:1.72,!r.fast)
  g.restore()
 }
 // The clear housing sits under the ball layer. Rails follow the existing colliders.
@@ -3880,7 +3942,7 @@ options.onclick=e=>{
 }
 const teaModes=[
  ['星降るティータイム','成功　／　星が３つそろう',3,1,7,0,'teaWin'],
- ['星降るティータイム','惜敗　／　こぼれた星',3,1,7,0,'teaMiss'],
+ ['星降るティータイム','惜敗　／　こぼれた星',3,1,5,0,'teaMiss'],
  ['星降るティータイム','復活　／　しぃのひと押し',3,1,7,0,'teaSave']]
 let teaTab=true,rightMenu=false,example=-1,practice=false,manual=false,shots=0
 const backBtn=document.querySelector('#back'),caption=document.querySelector('#caption'),trialBtn=document.querySelector('#trial')
@@ -3981,7 +4043,7 @@ function startSample(i,training=false,regular=false){
   total=0;since=0;wrapping.length=0;holds=0
   return
  }
- const seconds=durations[m[2]],hit=teaTab?m[6]!=='teaMiss':m[2]===5||m[2]>=3&&randomDraw()<.5,side=m[4],center=hit?side:teaTab?6:(side+(randomDraw()<.5?7:9))%9+1
+ const seconds=durations[m[2]],hit=teaTab?m[6]!=='teaMiss':m[2]===5||m[2]>=3&&randomDraw()<.5,side=!hit&&m[4]===7?5:m[4],center=hit?side:teaTab?side-1:(side+(randomDraw()<.5?7:9))%9+1
  active=freezeSpin({mode:'normal',award:hit?prize('normal',teaTab?.4:randomDraw()):null,kind:m[2],chain:teaTab?teaChoice:1,route:m[6],pattern:names[m[2]],digits:[side,center,side].join('-'),hit,seconds})
  remaining=seconds*240-Math.round(m[5]*240);turnAt=clock-m[5]
  if(m[5]){called=m[5]>=rightAt(active)?active:null;hotGrade=sweetness(active,m[5])}
