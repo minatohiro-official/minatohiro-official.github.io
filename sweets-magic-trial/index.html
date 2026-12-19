@@ -1,7 +1,35 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>スイーツマジック LT ｜ しぃゲームズ リーチ体験版</title>
-<style>*{margin:0}body{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:100vh;min-height:100dvh;background:#361426;font-family:system-ui,sans-serif;--w:min(100vw,calc((100dvh - 50px)*.5589))}header,canvas{width:100vw;width:var(--w)}header{height:50px;box-sizing:border-box;color:#fff2d6;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px;font-size:clamp(11px,3.6vw,15px);font-weight:bold}button{border:1.5px solid #ffd991;color:#651039;background:linear-gradient(#fff6db,#ffbdac);border-radius:18px;padding:0 13px;height:36px;font:inherit;cursor:pointer;touch-action:manipulation}button:active{background:#ffbb84}canvas{display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}</style>
-<header><button id="back" hidden>‹ 演出選択</button><span id="caption">スイーツマジック 体験版</span><button id="trial">試し打ち ▶</button></header>
-<canvas width="1080" height="1932" aria-label="スイーツマジック リーチ体験版"></canvas><script>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>スイーツマジック LT ｜ しぃゲームズ 通常プレイ・演出体験</title>
+<style>*{margin:0}body{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:100vh;min-height:100dvh;background:#361426;font-family:system-ui,sans-serif;--w:min(100vw,calc((100dvh - 50px)*.5589))}header,canvas{width:100vw;width:var(--w)}header{height:50px;box-sizing:border-box;color:#fff2d6;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px;font-size:clamp(11px,3.6vw,15px);font-weight:bold}button{border:1.5px solid #ffd991;color:#651039;background:linear-gradient(#fff6db,#ffbdac);border-radius:18px;padding:0 13px;height:36px;font:inherit;cursor:pointer;touch-action:manipulation}button:active{background:#ffbb84}canvas{display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}header{container-type:inline-size;padding:0 4px;gap:5px}
+header button{white-space:nowrap;padding:0 10px;font-size:clamp(11px,3.7cqw,14px);min-height:38px}
+#caption{flex:1;text-align:center;line-height:1.28;font-size:clamp(11px,3.95cqw,15px);text-wrap:balance}
+#settings{display:flex;gap:4px;align-items:center;background:#63223e;color:#fff3db;border-color:#da9b81}
+header [hidden],dialog [hidden]{display:none!important}
+@container(max-width:352px){header button{padding:0 6px}#settings svg{display:none}}
+dialog{position:fixed;inset:0;margin:auto;color:#68233f;width:min(326px,93vw);max-width:none;max-height:90dvh;box-sizing:border-box;border:2px solid #ffd493;box-shadow:0 14px 50px #260d21a1,inset 0 0 0 3px #fffdf0;border-radius:24px;padding:18px 15px 14px;background:linear-gradient(#fff7e8,#ffdfdf);font-size:14px}
+dialog::backdrop{background:#230919b8}
+dialog h2{font-size:20px;text-align:center;margin-bottom:14px}dialog h2::before,dialog h2::after{content:'✦';font-size:14px;color:#bb7131;margin:0 10px}
+dialog button{width:100%;height:auto;min-height:44px;font-weight:bold}
+.pick{background:#fffaf6;border:1.5px solid #dfac94;border-radius:15px;margin-bottom:9px;text-align:left;padding:10px 13px;box-shadow:0 2px 0 #c2837440}
+.pick strong{display:flex;align-items:center;justify-content:space-between;line-height:1.5;font-size:17px}
+.pick strong::after{content:'›';font-size:19px;color:#ad325d;line-height:1}
+.pick small{display:block;font-weight:500;font-size:13px;line-height:1.55;margin-top:3px;color:#76445a}
+.pick[aria-current=true]{background:#fff1f4;border-color:#bf3e69}
+.pick[aria-current=true] strong::after{content:'選択中';background:#932d53;color:white;border-radius:20px;padding:5px 9px;font-size:11px}
+#cancel{color:white;background:linear-gradient(#a63a63,#752340);border-color:#813453}
+#confirm p{line-height:1.7;padding:0 5px 13px}#confirm button{margin-bottom:9px}
+</style>
+<header><button id="back" hidden>‹ 演出選択</button><span id="caption">スイーツマジック</span><button id="trial">試し打ち</button><button id="settings" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>設定</button></header>
+<dialog id="playOptions" aria-labelledby="settingsTitle">
+<h2 id="settingsTitle">プレイ設定</h2>
+<div id="choices">
+<button class="pick" data-play="normal"><strong>通常プレイ</strong><small>持ち玉1,000発からスタート。<br>50発の制限なしで、スタート入賞から変動。</small></button>
+<button class="pick" data-play="demo"><strong>演出体験</strong><small>リーチやLT突入を選んで再生。</small></button>
+<button class="pick" data-play="practice"><strong>試し打ち</strong><small>50発でハンドルの強さや玉の動きを確認。</small></button>
+</div>
+<div id="confirm" hidden><p id="confirmMessage"></p><button id="leave"></button></div>
+<button id="cancel">閉じる</button>
+</dialog>
+<canvas width="1080" height="1932" aria-label="スイーツマジック 遊技盤"></canvas><script>
 const dt=1/240, pins=[],walls=[],rotors=[56.5,303.5].map((x,i)=>({x,y:213,a:0,w:0,s:i?1:-1}))
 function mirror(x,y){pins.push([x,y],[360-x,y])}
 function wall(x,y,u,v){walls.push([x,y,u,v],[360-x,y,360-u,v])}
@@ -783,7 +811,7 @@ const echoes=new Set()
 document.addEventListener('visibilitychange',()=>{
  if(!sound)return
  if(document.hidden){endSong();sound.suspend().catch(()=>{})}
- else if(volume)sound.resume().catch(()=>{})
+ else if(volume&&!options.open)sound.resume().catch(()=>{})
 })
 
 const pink='#cf3f70',wine='#672943',cream='#fff8e8'
@@ -3439,6 +3467,7 @@ cv.onpointerdown=e=>{
  id=e.pointerId;cv.setPointerCapture(id);startX=x;base=power;held=!slider;move(e)
 }
 window.addEventListener('keydown',e=>{
+ if(options.open||e.target.closest?.('button')&&e.target.matches(':focus-visible'))return
  if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)pushNow(e.code)}
 })
 window.addEventListener('keyup',releaseMagic)
@@ -3467,10 +3496,52 @@ function stopSample(){
  for(const clip of demoSources){try{clip.stop()}catch{}}
  demoSources.clear()
 }
+let normalPlay=false
+const settingsBtn=document.querySelector('#settings'),options=document.querySelector('#playOptions')
+const picks=document.querySelector('#choices'),confirmBox=document.querySelector('#confirm')
+const cancelBtn=document.querySelector('#cancel'),leaveBtn=document.querySelector('#leave')
+const currentPlay=()=>normalPlay?'normal':practice?'practice':'demo'
+settingsBtn.onclick=()=>{
+ if(options.open)return
+ if(id!=null&&cv.hasPointerCapture(id))cv.releasePointerCapture(id)
+ id=null;magic?.inputs.clear()
+ if(manual||example<0)held=false
+ if(sound)sound.suspend().catch(()=>{})
+ for(const b of picks.children)b.setAttribute('aria-current',String(b.dataset.play===currentPlay()))
+ picks.hidden=false;confirmBox.hidden=true;cancelBtn.textContent='閉じる'
+ options.showModal()
+}
+function dismissOptions(){
+ options.close();prev=performance.now()
+ if(sound&&volume)sound.resume().catch(()=>{})
+ settingsBtn.blur()
+}
+function switchPlay(next){
+ if(next==='demo')returnMenu()
+ else startSample(0,next==='practice',next==='normal')
+ dismissOptions();refreshNav()
+}
+for(const btn of picks.children)btn.onclick=()=>{
+ const next=btn.dataset.play
+ if(next===currentPlay()&&!(normalPlay&&(complete||!stock))){dismissOptions();return}
+ if(normalPlay&&(stock!==1000||balls.length||total||holds||bonus||complete)){
+  picks.hidden=true;confirmBox.hidden=false
+  document.querySelector('#confirmMessage').textContent='通常プレイを終了すると、持ち玉・保留・回転数はリセットされます。'
+  leaveBtn.textContent=next==='normal'?'新しく始める':btn.querySelector('strong').textContent+'に切り替える'
+  leaveBtn.onclick=()=>switchPlay(next)
+  cancelBtn.textContent='プレイに戻る';cancelBtn.focus()
+ }else switchPlay(next)
+}
+options.oncancel=e=>{e.preventDefault();dismissOptions()}
+cancelBtn.onclick=dismissOptions
+options.onclick=e=>{
+ const r=options.getBoundingClientRect()
+ if(e.target===options&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dismissOptions()
+}
 let rightMenu=true,example=-1,practice=false,manual=false,shots=0
 const backBtn=document.querySelector('#back'),caption=document.querySelector('#caption'),trialBtn=document.querySelector('#trial')
 function returnMenu(){
- stopSample();demoTime=-1;held=false;id=null;practice=false;manual=false;magic?.inputs.clear()
+ stopSample();demoTime=-1;held=false;id=null;normalPlay=false;practice=false;manual=false;magic?.inputs.clear()
  if(bus){bus.gain.cancelScheduledValues(sound.currentTime);bus.gain.value=0}
  refreshNav()
 }
@@ -3479,13 +3550,19 @@ function tryHandle(){
 }
 function refreshNav(){
  const menu=demoTime<0
+ if(normalPlay){
+  backBtn.hidden=true;trialBtn.hidden=true
+  const text=complete||stock===0?'通常プレイ　設定から再スタート':!startedTalk?'通常プレイ　右下を長押し':'通常プレイ'
+  if(caption.textContent!==text)caption.textContent=text
+  return
+ }
  backBtn.hidden=menu
  const allowAuto=!menu&&!practice&&example>=0&&!finished
  trialBtn.hidden=!(menu||allowAuto||practice&&shots>=50)
- const title=menu?'スイーツマジック 体験版':practice?
-   shots>=50?'50発 終了':held?'試し打ち　'+shots+' / 50 発':shots?'右下を長押し　残り '+(50-shots)+' 発':'右下のハンドルを長押し':
+ const title=menu?'スイーツマジック':practice?
+   shots>=50?'50発 終了':held?'試し打ち　'+shots+' / 50 発':shots?'試し打ち　残り '+(50-shots)+' 発':'右下を長押し':
    (example>=0?examples:modes)[selection][0]
- const action=menu?'試し打ち ▶':practice?'もう一度':manual?'自動に戻す':'手動にする'
+ const action=menu?'試し打ち':practice?'もう一度':manual?'自動に戻す':'手動にする'
  if(caption.textContent!==title)caption.textContent=title
  if(trialBtn.textContent!==action)trialBtn.textContent=action
 }
@@ -3504,15 +3581,15 @@ const examples=[
  ['3,000 玉','500 玉 × 6 セット','lt',.91],['スイーツ決戦・惜敗','揃う直前で外れるパターン','final',.5],['RUSH 試聴','Fantasy 11　/　自動右打ち','rush',.1]]
 const ordinaryDraw=drawResult
 drawResult=(n,rng,stage)=>{
- if(example<0)return ordinaryDraw(n,rng,stage)
+ if(normalPlay||example<0)return ordinaryDraw(n,rng,stage)
  if(example===6){let first=true;return ordinaryDraw(n,()=>{if(first){first=false;return .6}return rng()},stage)}
  const q=[example===5?.9:0,examples[example][3],.71,.51]
  return ordinaryDraw(n,()=>q.shift()??.49,stage)
 }
-function startSample(i,training=false){
+function startSample(i,training=false,regular=false){
  stopSample()
- practice=training;shots=0;manual=training;id=null;startedTalk=false;magic=null;preUntil=0;preIndex=-1;enteredAt=-20;winningAt=-99
- selection=i;example=rightMenu&&!training?i:-1;const m=modes[i];enableSound()
+ normalPlay=regular;practice=training;shots=0;manual=training||regular;id=null;startedTalk=false;magic=null;preUntil=0;preIndex=-1;enteredAt=-20;winningAt=-99
+ selection=i;example=rightMenu&&!training&&!regular?i:-1;const m=modes[i];enableSound()
  pendingV=null;go=0;reserve.length=0;returnAt=-20;mode='normal'
  active=null;remaining=0;power=.56;delay=0;lowStock=1000;complete=false
  for(let k in count)count[k]=0
@@ -3523,7 +3600,10 @@ function startSample(i,training=false){
  called=null;impactFor=null;priorBonus=null;priorRound=0;priorRush=0;priorPaid=0
  lastVoiceEnd=-1;pushedSpin=null;pushedAt=-10;pushedPhase=0
  hotGrade=0;hotAt=-10;retired=null;shiftAt=-10;wrapping.length=0;holds=1;wrapping.push(clock-m[5])
- if(practice){total=0;since=0;wrapping.length=0;holds=0;refreshNav();return}
+ if(practice||normalPlay){
+  total=0;since=0;wrapping.length=0;holds=0;turnAt=-20;goAt=-20
+  refreshNav();return
+ }
  if(example>=0){
   enterMode(examples[i][2]);if(i===6)say('R6',.12);power=1;held=true;startedTalk=true
   total=0;since=0;wrapping.length=0;holds=0
@@ -3536,6 +3616,8 @@ function startSample(i,training=false){
 }
 const tapGame=cv.onpointerdown
 cv.onpointerdown=e=>{
+ if(options.open)return
+ if(normalPlay){tapGame(e);return}
  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*360/b.width,y=(e.clientY-b.top)*644/b.height
  if(demoTime<0){
   if(Math.hypot(x-307,y-597)<40){tryHandle();tapGame(e);return}
@@ -3550,7 +3632,11 @@ cv.onpointerdown=e=>{
  tapGame(e)
 }
 function sampleFrame(now){
- if(demoTime>=0&&(bank||!volume||!decodeTask)){
+ if(options.open){prev=now;requestAnimationFrame(sampleFrame);return}
+ if(normalPlay){
+  acc+=Math.max(0,Math.min(.1,(now-prev)/1000))
+  while(acc>=dt){step();acc-=dt}
+ }else if(demoTime>=0&&(bank||!volume||!decodeTask)){
   acc+=Math.max(0,Math.min(.1,(now-prev)/1000))
   while(acc>=dt){
    if(practice){
@@ -3597,7 +3683,7 @@ function sampleFrame(now){
    label(list[j][1],188,y+38,11.5,'#85385b')
    label('▶',287,y+27,13,pink)
   }
-  label(rightMenu?'演出を選択　／　右下を長押しで試し打ち':'SP・SPSPの当たりは体験版のみ50％',180,527,12,cream)
+  label(rightMenu?'通常プレイは右上の「設定」から':'演出体験のSP・SPSPは当たり50％',180,527,12,cream)
  }
  requestAnimationFrame(sampleFrame)
 }
