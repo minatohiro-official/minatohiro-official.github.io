@@ -132,7 +132,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
 }
 @media(max-height:612px),(max-width:335px){.meterRow,.binary{min-height:46px}#playOptions.tuning{padding:9px 8px}.meterRow button{width:31px}.meterRow strong{font-size:12px;min-width:38px}.smallNote{font-size:11px}}
 </style>
-<header><button id="back" hidden>‹ 演出選択</button><span id="caption">スイーツマジック</span><span id="lanes" hidden><button id="aimL">左打ち</button><button id="aimR">右打ち</button></span><button id="trial">通常プレイ</button><button id="settings" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>設定</button></header>
+<header><button id="back" hidden>‹ 演出選択</button><span id="caption">スイーツマジック</span><span id="lanes" hidden><button id="aimL">左打ち</button><button id="aimR" hidden>右打ち</button></span><button id="trial">通常プレイ</button><button id="settings" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>設定</button></header>
 <dialog id="playOptions" aria-labelledby="settingsTitle">
 <h2 id="settingsTitle">プレイ設定</h2>
 <button id="musicOpen" class="pick"><strong>♫　BGM選択</strong><small id="musicSummary"></small></button>
@@ -159,7 +159,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
  <div class="resetRow"><button id="resetTune">標準に戻す</button><span id="tuneStatus" role="status">自動保存</span></div>
 </section>
 <div id="choices">
-<button class="pick" data-play="normal"><strong>通常プレイ</strong><small>右下のハンドルをタップで連射開始。<br>「停止」で止めて「連射」で再開。<br>上のボタンで左打ち・右打ちを切り替え。<br>持ち玉が0発になると1,000発を自動補充。</small></button>
+<button class="pick" data-play="normal"><strong>通常プレイ</strong><small>右下のハンドルをタップで連射開始。<br>「停止」で止めて「連射」で再開。<br>大当たりやRUSH中は上の「右打ち」をタップ。<br>持ち玉が0発になると1,000発を自動補充。</small></button>
 <button class="pick" data-play="demo"><strong>演出体験</strong><small>リーチやLT突入を選んで再生。</small></button>
 </div>
 <div id="confirm" hidden><p id="confirmMessage"></p><button id="leave"></button></div>
@@ -167,11 +167,12 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
 <small style="display:block;text-align:center;margin-top:10px;color:#86415e">確定音「キュイン」 ©スマートマイズ</small></dialog>
 <div id="playField"><canvas width="1080" height="1932" aria-label="スイーツマジック 遊技盤"></canvas><button type="button" id="tuneKey" aria-label="遊技カスタム 音量・光量・演出・楽曲" aria-haspopup="dialog"></button></div><footer id="trackFooter" aria-label="選択中の楽曲"><b></b><span></span><small></small></footer><script src="./shii-lines-8340a244ef.js"></script><script>
 const dt=1/240, pins=[],walls=[],rotors=[56.5,303.5].map((x,i)=>({x,y:213,a:0,w:0,s:i?1:-1}))
+const startGate={x:180,pinY:428,lipY:438,gap:11.5,r:5.5,half:12}
 function mirror(x,y){pins.push([x,y],[360-x,y])}
 function wall(x,y,u,v){walls.push([x,y,u,v],[360-x,y,360-u,v])}
 wall(31,99,31,450);wall(31,450,167,529)
 wall(82,145,120,116);wall(120,116,180,108);wall(82,145,82,250);wall(82,250,90,278);wall(90,278,90,325);walls.push([90,325,90,344],[90,344,112,369],[270,325,270,348],[270,348,249,370])
-for(const p of [[48,114],[66,104],[86,98],[107,93],[129,89],[151,87],[169,85],[57,139],[67,129],[48,160],[65,166],[48,186],[48,237],[63,245],[57,256],[48,277],[72,281],[57,302],[73,309],[48,321],[66,332],[156,394],[170.6,428],[128,451],[99,462],[150,476],[124,486]])mirror(...p)
+for(const p of [[48,114],[66,104],[86,98],[107,93],[129,89],[151,87],[169,85],[57,139],[67,129],[48,160],[65,166],[48,186],[48,237],[63,245],[57,256],[48,277],[72,281],[57,302],[73,309],[48,321],[66,332],[156,394],[startGate.x-startGate.gap,startGate.pinY],[128,451],[99,462],[150,476],[124,486]])mirror(...p)
 for(let i=0;i<11;i++)mirror(69+i*8,356+6*i)
 // Keep the left field and both start pins. Independent right return and feeder.
 for(let i=pins.length-1;i>=0;i--){
@@ -227,6 +228,26 @@ function returnRail(b){
  if(b.x<185){b.x=185;b.vx=0;b.rollingOut=false}
  if(b.y>531)return 'out'
 }
+// The two nail heads form the throat. Connect them to the sides of the
+// transparent cup so that an outside ball rolls past its closed bottom.
+function cupContact(b,prevX,prevY){
+ const {x,pinY,lipY,gap,r,half}=startGate
+ if(b.y<pinY-9||b.y>lipY+30||Math.abs(b.x-x)>half+9)return
+ const sign=b.x<x?-1:1
+ const edge=(u,v,h,k)=>{
+  const dx=(h-u)*sign,dy=k-v,px=x+sign*u
+  const q=Math.max(0,Math.min(1,((b.x-px)*dx+(b.y-v)*dy)/(dx*dx+dy*dy)))
+  contact(b,px+q*dx,v+q*dy,r+.5,.45)
+ }
+ edge(gap,pinY,half,lipY)
+ edge(half,lipY,half,lipY+13)
+ edge(half,lipY+13,0,lipY+22)
+ const at=y=>prevX+(b.x-prevX)*(y-prevY)/(b.y-prevY)
+ if(b.y<pinY)b.throughPins=false
+ if(prevY<pinY&&b.y>=pinY)
+  b.throughPins=Math.abs(at(pinY)-x)<=gap-r-3+.13
+ if(b.throughPins&&prevY<lipY&&b.y>=lipY&&b.vy>0&&Math.abs(at(lipY)-x)<=half-r)return 'start'
+}
 function tick(b){
  b.t+=dt
  if(b.p>=.95&&b.y>=435&&!b.rail)return returnRail(b)
@@ -240,7 +261,7 @@ function tick(b){
  if(a>=Math.PI/2){b.rail=false;b.vx=45+180*b.p+120*b.j+Math.max(0,b.p-.72)*2050;b.vy=50*b.k-Math.max(0,b.p-.72)*270}
  return
  }
- const prevX=b.x
+ const prevX=b.x,prevY=b.y
  b.vy+=850*dt
  b.x+=b.vx*dt;b.y+=b.vy*dt
  if(b.x<37.5&&b.y<104){b.x=37.5;b.vx=Math.abs(b.vx)*.3}
@@ -277,7 +298,7 @@ function tick(b){
   b.speed=Math.max(32,(Math.abs(b.vx)+Math.max(0,b.vy))*.61)
   return 'warp'
  }
- if(b.y>=438&&b.y<447&&Math.abs(b.x-180)<12)return 'start'
+ if(cupContact(b,prevX,prevY))return 'start'
  if(b.y>531)return 'out'
 }
 function wheels(){for(let w of rotors){w.a+=w.w*dt;w.w*=.994}}
@@ -1295,33 +1316,33 @@ function drawLine(menu=false){
  const tone=win?'#713913':hot?'#92112a':'#932958'
  const text=spokenPhrase(c)
  g.save()
- if(!menu){panel();g.clip()}
+ if(!menu){
+  // Use the same coordinates as the LCD. The hold tray starts at y=314.
+  boardTransform();panel();g.clip()
+ }
  const opening=ease(c.age/.14)
- // Reserve the lower edge for the hold lamps, and the centre for PUSH.
- const y=menu?414:report||verdictOpen()?316:
-   active?.kind>=1||bonus||pendingV?121:153
- g.translate((y===153?171:180)-4*(1-opening),y)
- if(y===121)g.scale(.91,.91)
- if(y===153)g.scale(.97,.97)
+ g.translate(180,menu?414:296)
  g.globalAlpha=Math.min(.4+.6*opening,.16+Math.max(0,c.len-c.age)*9)
  g.textAlign='center';g.textBaseline='middle'
- const maxW=147,h=27,top=-h/2
- const shadow=grad(top,h,win?'#54250cfa':hot?'#49081bfa':'#461133f5','#1b091cf7','#271023f8')
- g.shadowColor='#360a2d85';g.shadowBlur=5
- shell('M-77 '+top+' H86 L97 '+(top+10)+' V'+(h/2-8)+' L89 '+h/2+' H-77 Z',shadow,accent,1.45)
+ const maxW=133,h=27,top=-h/2
+ const shadow=grad(top,h,win?'#54250cfa':hot?'#49081bfa':'#461133fa','#1b091cfa','#37112afa')
+ g.shadowColor='#360a2d85';g.shadowBlur=4
+ shell('M-69 -13.5 H78 L86 -5 V6 L79 13.5 H-69 Z',shadow,accent,1.45)
  g.shadowBlur=0
- line(-61,h/2,88,h/2,1.5,accent)
+ line(-53,13.5,78,13.5,1.2,accent)
  const a=arts[win?6:2]
- g.save();g.beginPath();g.arc(-77,0,21,0,7);g.clip()
- box(-98,-21,42,42,0,grad(-21,42,'#fff7e0',accent))
- if(a.naturalWidth){const w=win?59:51,ht=w*a.naturalHeight/a.naturalWidth;g.drawImage(a,-77-w*.495,-ht*(win?.323:.361),w,ht)}
+ g.save();g.translate(-70,-2)
+ g.save();g.beginPath();g.arc(0,0,15.5,0,7);g.clip()
+ box(-16,-16,32,32,0,grad(-16,32,'#fff7e0',accent))
+ if(a.naturalWidth){const w=win?43:38,ht=w*a.naturalHeight/a.naturalWidth;g.drawImage(a,-w*.495,-ht*(win?.323:.361)-1,w,ht)}
  g.restore()
- g.beginPath();g.arc(-77,0,21,0,7);g.strokeStyle=accent;g.lineWidth=1.4;g.stroke()
- box(-97,10,41,15,7,accent);box(-96,11,39,13,6,tone)
- label('しぃ',-76.5,17.5,10.5,'#fffcec')
+ g.beginPath();g.arc(0,0,15.5,0,7);g.strokeStyle=accent;g.lineWidth=1.4;g.stroke()
+ box(-15,7,30,12,6,accent);box(-14,8,28,10,5,tone)
+ label('しぃ',0,13,9,'#fffcec')
+ g.restore()
  g.fillStyle=win?'#ffdc4e':hot?'#ff4754':'#fff'
  g.font='900 13.5px "Noto Sans CJK JP",sans-serif'
- g.fillText(text,17,0,maxW)
+ g.fillText(text,14,0,maxW)
  g.restore()
 }
 
@@ -1423,7 +1444,7 @@ const songData={fantasy:'//ugQAAAAYAAS4AAAAgAAAlwAAABAAABLgAAACAAACXAAAAE///////
 
 
 const decodedSongs={},songJobs={}
-const musicFiles={'shining': 'music-shining-b12e310abe.js', 'burning': 'music-burning-970c9a0674.js', 'shii': 'music-shii-1b7181d116.js', 'medley': 'music-medley-04d1e92f3f.js'}
+const musicFiles={'shining': 'music-shining-b12e310abe.js', 'burning': 'music-burning-970c9a0674.js', 'shii': 'music-shii-1b7181d116.js', 'medley': 'music-medley-4a7e214453.js'}
 function fetchMusicFile(key){
  return new Promise((resolve,reject)=>{
   const tag=document.createElement('script')
@@ -1482,7 +1503,7 @@ function scoreCue(){
   if(showingLT())return ['arrival','arrival',age,.91,bonus]
   if(bonus.shiiSpecial){
    // Lead into the chorus while the right-shot voice plays. One uninterrupted music source.
-   if(decodedSongs.shii)return ['ltFirst','shii',librarySongs.shii.demo-3.8+age,(talk?.20:.435)*librarySongs.shii.trim,bonus]
+   if(decodedSongs.shii)return ['ltFirst','shii',librarySongs.shii.ltStart+age,(talk?.20:.435)*librarySongs.shii.trim,bonus]
    prepareMusic('shii')
    return ['win','santa',60.8+age,talk?.145:.435,bonus]
   }
@@ -2012,7 +2033,7 @@ function sweetsHeading(lt,age){
  ribbonText('SWEETS',110,14,true)
  candyTitle(lt?'LT':'RUSH',180,139,lt?30:27,age,style)
 }
-function sevenGlow(age,duration,caption=true,y=125){
+function sevenGlow(age,duration,caption=true,y=114){
  if(age<0||age>=duration)return
  const amp=ease(age/.09)*ease((duration-age)/.23)
  rim(age,gold(68,265),amp*.94)
@@ -2031,9 +2052,9 @@ function heading(title,hot){
  }
  g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
  g.font='900 '+(hot?19:18)+'px "Noto Sans CJK JP",sans-serif'
- g.strokeStyle='#6a1736';g.lineWidth=5;g.strokeText(title,180,135)
- g.strokeStyle='#be4663';g.lineWidth=2;g.strokeText(title,180,134)
- g.fillStyle=hot?'#ffe38e':'#fff6dc';g.fillText(title,180,134);g.restore()
+ g.strokeStyle='#6a1736';g.lineWidth=5;g.strokeText(title,180,119)
+ g.strokeStyle='#be4663';g.lineWidth=2;g.strokeText(title,180,118)
+ g.fillStyle=hot?'#ffe38e':'#fff6dc';g.fillText(title,180,118);g.restore()
 }
 function plaque(txt,y,w=152,size=12,deep='#671334'){
  box(180-w/2,y-12,w,24,12,gold(y-12,24))
@@ -2043,10 +2064,12 @@ function plaque(txt,y,w=152,size=12,deep='#671334'){
 function stageName(m){
  return {normal:'通常',final:'スイーツ決戦',rush:'SWEETS RUSH',lt:'SWEETS LT'}[m]
 }
+function subtitleOn(){return tune.captions&&demoTime>=0&&!!currentLine()}
 function roundPanel(){
  const b=bonus,a=b.award,split=a.vstock&&b.set===1,goal=split?500:a.amount
  g.save();panel();g.clip()
  backdrop(clock,a.next==='lt'?2:5);rays(180,222,clock*.36);shower()
+ g.translate(0,-17)
  if(split)candyTitle('BONUS',180,123,26,clock-winningAt,candyStyle.honey)
  else ribbonText(a.vstock?'V-STOCK 解放！':stageName(a.next)+' へ',131,17,true)
  plaque(split?'500 玉 ＋ V-STOCK':goal.toLocaleString('en-US')+' 玉 BONUS',161,166,15)
@@ -2068,8 +2091,8 @@ function modeScreen(){
  if(pendingV){
   ribbonText('図柄揃い！',136,22,true)
   for(let i=0;i<3;i++)drawOne(pendingV,0,i,+pendingV.digits[i*2],0,{scale:.89,z:0,gap:56,y:198,open:1,height:52,stretch:0})
-  prismTitle('V',180,252,45)
-  plaque('右打ちで V に入賞！',294,160,14)
+  prismTitle('V',180,245,40)
+  if(!subtitleOn())plaque('右打ちで V に入賞！',294,160,14)
  }else if(duel){duelLCD(t)
  }else{
   const lt=mode==='lt'
@@ -2081,16 +2104,20 @@ function modeScreen(){
   }
   ribbonText('残り',184,14)
   prismTitle(String(rush),180,228,52)
-  plaque('右打ちで GO を狙おう',287,162,12)
+  plaque('右打ちで GO を狙おう',266,162,12)
  }
  g.restore()
 }
 function lowerDisplay(){
  if(!rightPlay()){drawSweets();if(teaRoute(active))teaCue(teaIntro()?Math.min(12.5,teaTick/240):active.chain>1?Math.max(2,active.seconds-remaining/240):active.seconds-remaining/240);return}
  if(showingLT()){plaque('右打ち ▶　払出 '+bonus.earned+' 玉',329,148,11);return}
- if(bonus){plaque('右打ち  ▶▶',329,116,13);return}
+ if(bonus){
+  const showPaid=subtitleOn()&&clock-winningAt<(previous?.kind===5?7.44:6.6)
+  plaque(showPaid?'右打ち ▶  '+bonus.earned+' 玉  '+bonus.round+' / '+bonus.max+' R':'右打ち  ▶▶',329,showPaid?151:116,showPaid?11:13)
+  return
+ }
  if(!pendingV&&mode==='final'){magicFooter();return}
- if(pendingV||mode==='final'){plaque(pendingV?'V 入賞待ち':'決戦　1 回転',329,123,11);return}
+ if(pendingV||mode==='final'){plaque(pendingV?'右打ちで V に入賞！':'決戦　1 回転',329,133,11);return}
  const lt=mode==='lt'
  box(113,316,134,27,13,gold(316,27));box(114.5,317.5,131,24,12,lt?'#511960':'#61122f')
  label((lt?'LT ':'ST ')+rush,143,329,12,'#fff1ac')
@@ -2312,7 +2339,7 @@ let pressBursts=[],restPress=-10,menuPress=-10000
 function pulseButton(w){
  const rapid=w===3
  pressBursts=pressBursts.filter(p=>p.spin===active&&clock-p.at<.76).slice(-6)
- pressBursts.push({spin:active,at:clock,w,y:w===2||w===5?203:w===CHAIN_PUSH?215:w===CANDY_PUSH?275:w>=3?274:184,order:rapid?magic.taps:0})
+ pressBursts.push({spin:active,at:clock,w,y:w===2||w===5?203:w===CHAIN_PUSH?201:w===CANDY_PUSH?251:w>=3?257:184,order:rapid?magic.taps:0})
 }
 function idleButton(){
  if(complete||options.open)return
@@ -2323,7 +2350,7 @@ function idleButton(){
 function promptFX(){
  const w=readyPush()
  if(w!==CHAIN_PUSH&&w!==CANDY_PUSH)return
- const chain=w===CHAIN_PUSH, y=chain?215:276
+ const chain=w===CHAIN_PUSH, y=chain?201:251
  g.save()
  if(!chain){
   const item=holdPrompt(),index=wrapping.indexOf(item)
@@ -2911,12 +2938,13 @@ function duelLCD(t){
   bijou(t,180,y,1.12+.1*power+.043*Math.sin(t*8),.8)
   if(!cutin)ribbonText('想いを込めて…',138,20,true)
   if(t>17.05){
-   duelNumbers(r,t,276,42,false)
+   duelNumbers(r,t,259,38,false)
    if(isSevenReach(r))sevenGlow(t-17.05,1.25,false)
   }
  }
  if(w){
   const f=pushProgress(w),down=w===4?heldNow:tap<.12
+  g.save();g.translate(180,258);g.scale(.65,.65);g.translate(-180,-274)
   pushGem(180,274,1+.035*Math.sin(clock*9),true,down,f)
   for(let side of [-1,1]){
    for(let j=0;j<2;j++){
@@ -2924,6 +2952,7 @@ function duelLCD(t){
     line(x+side*5,267,x,274,3,cream);line(x+side*5,281,x,274,3,cream)
    }
   }
+  g.restore()
  }
  if(clock-m.fullAt<1.2)ripple(180,184,clock-m.fullAt,105)
  duelPortrait(t,7.53,8.62,1);duelPortrait(t,14.06,15.59,2)
@@ -2963,11 +2992,11 @@ function duelEnding(t,r){
  }else if(r.hit){
   spellField(t,2,1);rim(t,foil(t),1);fireFlowers(22.8+a);shower()
   fanLines(a,180,206,.83);spray(a,180,210)
-  if(a<1.12)ribbonText('右打ちを続けて！',288,16,true)
+  if(a<1.12)ribbonText('右打ちを続けて！',267,16,true)
   else{
    prismTitle('突 破',180,151,35)
    duelNumbers(r,t,224,59,true)
-   plaque('V 入賞で RUSH へ！',286,167)
+   plaque('V 入賞で RUSH へ！',267,167)
   }
  }else{
   spellField(t,1,.12)
@@ -3011,7 +3040,7 @@ function moneyShow(t){
   if(u>.5)ripple(180,202,u-.5,136)
   if(u<.3)nightVeil('#fffbd6',.86*(1-ease(u/.3)))
  }
- plaque('払出 '+b.earned+' 玉　'+b.round+' / '+b.max+' R',288,158,12)
+ if(!subtitleOn())plaque('払出 '+b.earned+' 玉　'+b.round+' / '+b.max+' R',288,158,12)
  g.restore()
 }
 function magicFooter(){
@@ -3029,7 +3058,7 @@ function eventLayer(r,t,p){
   rim(a,foil(a),1)
   if(a<.26){g.save();g.globalAlpha=.84*(1-a/.26);g.fillStyle='#fff9d4';g.fillRect(32,55,296,320);g.restore()}
   fanLines(a,180,198,.85)
-  candyTitle('大当り',180,155,39,a,bonusStyle(r))
+  candyTitle('大当り',180,130,39,a,bonusStyle(r))
  }else{
   signal(r,t)
   if(p.tier===4||p.tier===5)rim(t,gold(65,285),.94)
@@ -3313,7 +3342,7 @@ function forwardSymbol(r,t,i,ns,start){
  const steps=ns[1]===left?1:ns[1]===left%9+1?2:0
  return final-.12+(.12+steps)*ease(1-rem/.58)
 }
-const homeCards={scale:1.32,gap:76,y:215,height:144,z:0,open:0,stretch:1}
+const homeCards={scale:1.32,gap:76,y:201,height:144,z:0,open:0,stretch:1}
 function reachLayout(r,t){
  if(!active||!r.kind||t<rightAt(r))return homeCards
  const age=t-rightAt(r),rest=r.seconds-t
@@ -3322,8 +3351,8 @@ function reachLayout(r,t){
  // Leave room for the PUSH prompt, the mini games, and the final result.
  const stage=Math.max(r.kind>=3?ease((t-(r.fast?rightAt(r):7.68))/(r.fast?.22:.44)):0,ease((1.13-rest)/.49))
  const mix=(a,b)=>a+(b-a)*stage
- return {z,open,scale:mix(1.32+.102*z,1.29-.31*open),gap:mix(76+6*z,72-16*open),
-   y:mix(homeCards.y+13*ease(age/.32),249+37*open),height:mix(homeCards.height,108-52*open),stretch:1-stage}
+ return {z,open,scale:mix(1.32+.102*z,1.29-.48*open),gap:mix(76+6*z,72-16*open),
+   y:mix(homeCards.y+4*ease(age/.32),223+28*open),height:mix(homeCards.height,108-61*open),stretch:1-stage}
 }
 function drawOne(r,t,i,n,dy,layout){
  const {scale,z,gap,y,open}=layout
@@ -4149,7 +4178,7 @@ function filmLCD(r,t,p,ns){
   filmRim(t,move*fade);gemstoneHalo(t,move*fade)
  }
  const starts=previous?.digits||'1-2-3'
- const gap=homeCards.gap+(14-homeCards.gap)*move,Y=homeCards.y+(294-homeCards.y)*move
+ const gap=homeCards.gap+(14-homeCards.gap)*move,Y=homeCards.y+(264-homeCards.y)*move
  for(let i=0;i<3;i++){
   const pos=forwardSymbol(r,t,i,ns,Number(starts[2*i])),j=Math.round(pos),n=(j-1)%9+1,dy=pos-j
   const x=180+65*move+(i-1)*gap
@@ -4394,8 +4423,8 @@ function teaChainLCD(){
   const q=sat(t/end),u=q<.76?q/.88:1-(1-q)**2/(.48*.88)
   const p=from+(dest-from)*u,j=Math.round(p),dy=(p-j)*94
   if(i===1&&(j===32||round&&j===5)){
-   g.save();g.beginPath();g.rect(142,143,76,144);g.clip()
-   teaToken(180,215+dy*144/94,j===32&&round===1);g.restore()
+   g.save();g.beginPath();g.rect(142,homeCards.y-72,76,144);g.clip()
+   teaToken(180,homeCards.y+dy*144/94,j===32&&round===1);g.restore()
   }else drawOne(active,t,i,(j-1)%9+1,dy,homeCards)
  }
  if(a>=0){
@@ -4575,15 +4604,16 @@ function teaChimes(r,n){
 
 function gameScenes(r,t,layout){
  if(teaRoute(r)){
-  if(active&&t>=13&&t<29.45)teaScene(r,t)
+  if(active&&t>=13&&t<29.45){g.save();g.translate(0,-9);teaScene(r,t);g.restore()}
   return
  }
  if(!active||r.fast||r.kind<3)return
  if(r.kind===5)return
  if(t<13)return
- if(isArcade(r)&&t<18.22){pairQuest(r,t);return}
+ if(isArcade(r)&&t<18.22){g.save();g.translate(0,-18);pairQuest(r,t);g.restore();return}
  if(!layout.open)return
  g.save();g.globalAlpha=layout.open
+ g.translate(180,117);g.scale(.84,.84);g.translate(-180,-124)
  g.beginPath();g.roundRect(35,60,290,199,8);g.clip()
  if(isArcade(r))arcadeQuest(r,t-10)
  else if(r.kind===4&&t>=24){
@@ -4705,7 +4735,7 @@ function ltShow(t){
   if(v>.56)ltStamp('SWEETS',180,112+17*settle,21,1+.30*(1-ease((v-.56)/.22)),t)
   if(v>1)candyTitle('突入',180,244+22*settle,27,v-1,candyStyle.honey)
   if(w>=0){
-   plaque('1,500 玉 ＋ LT 70 回転',284,177,14)
+   if(!subtitleOn())plaque('1,500 玉 ＋ LT 70 回転',284,177,14)
    ripple(180,205,w,151)
   }
   for(let a of [v,v-.6,v-1,w]){
@@ -4764,7 +4794,7 @@ function lcd(){
   ribbonText(previous?.mode==='final'?'決戦終了':'RUSH 終了',160,22)
   const ns=previous.digits.split('-').map(Number)
   for(let i=0;i<3;i++)drawOne(previous,0,i,ns[i],0,{scale:1.05,z:0,gap:61,y:218,open:1,height:65,stretch:0})
-  plaque('左打ちに戻そう',282);g.restore();return
+  plaque('左打ちに戻そう',266);g.restore();return
  }
  let r=active||previous||{digits:'1-2-3',kind:0,seconds:6}
  let t=r.seconds-(active?remaining/240:0),p=phase(r,t),ns=r.digits.split('-').map(Number)
@@ -4788,7 +4818,7 @@ function lcd(){
  if(logoU>=0&&logoU<2.11)g.globalAlpha=1-Math.max(0,Math.min(1,(logoU-.12)*5,(2.11-logoU)*4))
  if(!(spTrigger.has(r)&&t<12.76)&&!gold7&&!(r.hit&&p.end&&active)&&!(active&&!r.fast&&isArcade(r)&&t>=13&&t<18.22)&&!(r.kind===5&&t>=rightAt(r)&&t<liveStart(r)))heading(title,p.reach)
  g.restore()
- if(p.reach&&!gold7)for(let x of [104,256])bulb(x,139,3.5+Math.sin(t*9),'#ff477d')
+ if(p.reach&&!gold7)for(let x of [104,256])bulb(x,121,3.5+Math.sin(t*9),'#ff477d')
  if(p.tier===4){g.lineWidth=4;g.strokeStyle='#d4a030';panel();g.stroke()}
  const layout=reachLayout(r,t)
  gameScenes(r,t,layout)
@@ -4796,8 +4826,8 @@ function lcd(){
   const pos=active?forwardSymbol(r,t,i,ns,r.chain>1?[ns[0],5,ns[0]][i]:Number((previous?.digits||'1-2-3')[2*i])):ns[i]
   const j=Math.round(pos),n=(j-1)%9+1,dy=(pos-j)*94
   if(r.chain>1&&i===1&&j===5){
-   g.save();g.beginPath();g.rect(142,143,76,144);g.clip()
-   teaToken(180,215+dy*144/94,r.chain===3);g.restore()
+   g.save();g.beginPath();g.rect(142,homeCards.y-72,76,144);g.clip()
+   teaToken(180,homeCards.y+dy*144/94,r.chain===3);g.restore()
   }else drawOne(r,t,i,n,dy,layout)
  }
  if(active&&r.chain>1&&t<3.4)prismTitle('×'+r.chain,180,110,25)
@@ -4838,13 +4868,13 @@ function rightUnit(){
   for(let k=15;k<h-9;k+=9)line(322,k,325,k+3,1.3,lit?'#ff531d':'#dc8c79')
   g.restore()
  }
- g.save()
- if(tune.captions&&!report&&!verdictOpen()&&currentLine()){g.translate(320,105);g.scale(.69,1);g.translate(-317,-105)}
+ if(bonus){
  shell('M244 98 L297 98 L317 117 L306 122 L292 111 L251 111 Z',grad(98,23,'#fffbdb','#c57931','#fff4c4'),'#b97738',.8)
  shell('M249 100 L296 100 L311 115 L306 118 L294 109 L253 109 Z',grad(100,16,'#8f2945',rose,'#ffb196'))
  label('右打ち',273,104.5,8,cream)
  for(let i=0;i<2;i++){let x=289+i*5;line(x,102,x+2,104.5,1.4,cream);line(x+2,104.5,x,107,1.4,cream)}
- g.restore();g.save();g.translate(303.5,213);g.scale(.81,.81);g.translate(-298,-213)
+ }
+ g.save();g.translate(303.5,213);g.scale(.81,.81);g.translate(-298,-213)
  dot(298,213,21.7,'#af744a');dot(298,213,20.8,gold(192,42));dot(298,213,18.6,'#fffbdf');dot(298,213,17.6,grad(194,38,'#e89b9c','#fff3d8','#ffc9ab'))
  for(let j=0;j<12;j++){let a=j*Math.PI/6;dot(298+20*Math.cos(a),213+20*Math.sin(a),.78,lit?white:'#a75b42')}
  g.restore()
@@ -4898,7 +4928,7 @@ function hatch(){
 let receivedAt=-10,receivedX=0
 function startCup(){
  g.save()
- g.translate(180,438)
+ g.translate(startGate.x,startGate.lipY)
  const age=clock-receivedAt,light=sat(1-age/.52)
  const shine='#fffef7',edge='#b07c8e',ice='#eff9ff'
  function across(x,w,...colors){
@@ -4931,6 +4961,10 @@ function startCup(){
  if(light>0){g.save();g.globalAlpha=light;flare(0,30,29,'#fff098');g.restore()}
  g.save();g.translate(0,31);g.rotate(-.14);g.scale(1.18,1.18);bonbon();g.restore()
  sparkle(10,25,1.55+2.5*light,shine);sparkle(-9,37,1.3+1.6*light,shine)
+ for(const d of [-1,1]){
+  line(d*startGate.gap,startGate.pinY-startGate.lipY,d*startGate.half,0,2.7,edge)
+  line(d*startGate.gap,startGate.pinY-startGate.lipY,d*startGate.half,0,1.5,ice)
+ }
  // Round opening, shaded inside, centred directly on the admission sensor.
  shell('M-13 0 V13 L-10 19 L0 22 L10 19 L13 13 V0Z',prism,'#99839b',1)
  candyEllipse(0,0,13.65,6.4,'#ae92a6')
@@ -4964,9 +4998,10 @@ function startPinStem(x,y){
  line(a-.24,y-10,x-.24,y,.56,'#fffbe5')
 }
 
+function boardTransform(){g.translate(180,321);g.scale(.965,.965);g.translate(-180,-295.5)}
 function draw(){
  mixMusic();updateTrackFooter()
- g.save();g.translate(180,321);g.scale(.965,.965);g.translate(-180,-295.5)
+ g.save();boardTransform()
  face()
  for(let i of [0,1]){
  g.save();if(i){g.translate(360,0);g.scale(-1,1)}
@@ -5068,7 +5103,7 @@ function move(e){
 }
 cv.onpointerdown=e=>{
  let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*360/r.width,y=(e.clientY-r.top)*644/r.height
- if(Math.hypot(x-180,y-591)<38||readyPush()===CANDY_PUSH&&Math.hypot(x-180,y-302)<34||readyPush()===CHAIN_PUSH&&Math.hypot(x-180,y-243)<37||verdictOpen()&&Math.hypot(x-180,y-232)<53||!verdictOpen()&&readyPush()&&readyPush()<CHAIN_PUSH&&((active?.route==='final'&&Math.hypot(x-180,y-303)<36)||Math.hypot(x-180,y-213)<40)){
+ if(Math.hypot(x-180,y-591)<38||readyPush()===CANDY_PUSH&&Math.hypot(x-180,y-278)<35||readyPush()===CHAIN_PUSH&&Math.hypot(x-180,y-230)<37||verdictOpen()&&Math.hypot(x-180,y-232)<53||!verdictOpen()&&readyPush()&&readyPush()<CHAIN_PUSH&&((active?.route==='final'&&Math.hypot(x-180,y-284)<37)||Math.hypot(x-180,y-213)<40)){
   e.preventDefault()
   if(readyPush()===4&&cv.hasPointerCapture(e.pointerId)===false)cv.setPointerCapture(e.pointerId)
   pushNow(e.pointerId);return
@@ -5222,6 +5257,8 @@ aimR.onclick=()=>setLane(1)
 function refreshNav(){
  const showLane=manualControls()&&!complete
  if(laneButtons.hidden===showLane)laneButtons.hidden=!showLane
+ const needsRight=rightPlay()
+ if(aimR.hidden===needsRight)aimR.hidden=!needsRight
  if(showLane)for(const btn of [aimL,aimR]){
   const selected=btn===aimR?power>=.84:power>=.22&&power<.84
   const next=!selected&&(btn===aimR)===!!rightPlay()
@@ -5263,10 +5300,10 @@ const examples=[
  ['V-STOCK','500 玉のあとに追加告知','lt',.47],
  ['3,000 玉','500 玉 × 6 セット','lt',.91],['スイーツ決戦・惜敗','揃う直前で外れるパターン','final',.5],['RUSH 試聴','Fantasy 11　/　自動右打ち','rush',.1]]
 // Per-scene selections are independent of game state and the draw RNG.
-const medleyCuts={"shii": 0.0, "fantasy": 17.82, "shining": 46.43, "bank": 80.02, "burning": 112.93, "end": 141.08}
+const medleyCuts={"shii": 0.0, "fantasy": 21.13, "shining": 49.74, "bank": 83.33, "burning": 116.24, "end": 144.39}
 const librarySongs={
- shii:{name:'スイートマジック',detail:'歌　しぃちゃん',demo:76.65,start:0,end:212.55,trim:1.31},
- medley:{name:'スペシャルメドレー',detail:'全5曲の聴きどころをつなぐ',tint:'#cb8628',demo:11.8,start:0,end:medleyCuts.end,trim:1.28},
+ shii:{name:'スイートマジック',detail:'歌　しぃちゃん',demo:72.24,ltStart:68.90,start:0,end:212.55,trim:1.31},
+ medley:{name:'スペシャルメドレー',detail:'全5曲の聴きどころをつなぐ',tint:'#cb8628',demo:0,start:0,end:medleyCuts.end,trim:1.28},
  bank:{name:'オリジナル',detail:'通常時の初期曲',tint:'#c2366a',demo:trackMap.normal[0]+7},
  fantasy:{name:'Fantasy 11',detail:'RUSH・LTの初期曲',tint:'#704bb3',demo:10},
  shining:{name:'シャイニングスター',detail:'魔王魂',tint:'#168599',demo:53.3,start:.735,end:271.6},
