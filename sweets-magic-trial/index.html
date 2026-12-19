@@ -147,7 +147,7 @@ function roll(b){
  }
  b.age+=dt
  let z=b.x-180,slope=-30*z/4761
- b.vx+=(850*slope/(1+slope*slope)-.42*b.vx)*dt
+ b.vx+=(850*slope/(1+slope*slope)-.64*b.vx)*dt
  b.x+=b.vx*dt
  let depth=Math.min(1,b.age*b.age*.95)
  if(Math.abs(b.x-180)>69&&depth<1){
@@ -155,9 +155,11 @@ function roll(b){
  }
  b.y=bowl(b.x)+8*depth
  if(depth===1){
-  if(Math.abs(b.x-180)<4&&Math.abs(b.vx)<119){
+  const offset=b.x-180, distance=Math.abs(offset)
+  if(distance<4&&Math.abs(b.vx)<119){
    b.exit='center';b.path='drop';b.vx=(180-b.x)*2.1;b.vy=22
-  }else if(Math.abs(b.x-180)>=43&&(b.x-180)*b.vx>0){
+  }else if(distance>=57||(distance>=43&&offset*b.vx>0)){
+   // Past the outer lip a ball can drop even as it begins rolling back.
    b.exit='edge';b.path='drop';b.vy=24;b.vx*=.92
   }
  }
