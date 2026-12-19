@@ -1356,32 +1356,143 @@ function machineName(){
  g.restore()
 }
 // One gold cue when the outside symbols settle. No extra symbols or music.
+// Candy lettering is display-only. Keep the original event and award timing.
+const candyStyle=Object.freeze({milk:0,soda:1,berry:2,honey:3})
+function bonusStyle(r){
+ if(r?.mode==='lt'||r?.award?.next==='lt')return candyStyle.honey
+ if(r?.mode==='rush'||r?.mode==='final')return candyStyle.soda
+ return candyStyle.milk
+}
+const candyTitle=(()=>{
+ const palettes=[
+ ['#892245','#f24f89','#ffb1ce','#fff9ef','#ca206a','#fff7fb','#ffb8d3','#ff5593','#ff85b6','#ffcee0'],
+ ['#503265','#9d7ae7','#c3f9ff','#fffdf4','#176bb1','#fffefa','#8effea','#22cde7','#55b9ff','#c4f7f8'],
+ ['#521c32','#863e38','#ffb876','#fff2dc','#672334','#ffb0bd','#ff606c','#f61951','#dd1840','#ff9592'],
+ ['#7b1939','#df5172','#ffe57b','#fff8de','#af4c14','#fffdf3','#ffef87','#ffbf22','#ff9633','#ffef9f']
+ ]
+ const paths=[
+ 'M-24 -39V39H3C42 39 42 0 6 0H-24H3C39 0 37 -39 2 -39Z',
+ 'M0 -39C-40 -39 -40 39 0 39C40 39 40 -39 0 -39Z',
+ 'M-28 39V-39L28 39V-39',
+ 'M-28 -39V9C-28 49 28 49 28 9V-39',
+ 'M25 -31C5 -48 -26 -39 -26 -20C-26 5 27 -8 27 18C27 40 -5 47 -26 31'
+ ].map(p=>new Path2D(p))
+ const letters=Object.fromEntries([...'BONUS'].map((char,i)=>[char,paths[i]]))
+ letters.R=new Path2D('M-26 39V-39H3C41 -39 41 3 3 3H-26M-4 3L29 39')
+ letters.H=new Path2D('M-27 -39V39M-27 0H27M27 -39V39')
+ letters.L=new Path2D('M-25 -39V39H29')
+ letters.T=new Path2D('M-31 -39H31M0 -39V39')
+ const clamp=q=>Math.min(1,Math.max(0,q))
+ function grad(list,top=-55,bot=55){
+  const p=g.createLinearGradient(0,top,0,bot)
+  list.forEach((v,i)=>p.addColorStop(i/(list.length-1),v));return p
+ }
+ function jewel(x,y,r,t){
+  g.save();g.translate(x,y);g.rotate(t);g.scale(r/20,r/20)
+  heart(0,2,24,'#86234a');heart(0,0,22,'#ffdd74');heart(0,0,19,'#fff8de')
+  heart(0,0,16,grad(['#ffb8cc','#ff4281','#d7094c'],-12,12))
+  dot(-7,-6,3.5,'#fff9ff');g.restore()
+ }
+ function bow(x,y,r,t){
+  g.save();g.translate(x,y);g.rotate(t);g.scale(r/40,r/40)
+  for(const side of [-1,1]){
+   g.save();g.scale(side,1);g.lineJoin='round'
+   const p=new Path2D('M0 0Q40 -40 42 -13Q52 29 28 18Z')
+   for(const [w,c] of [[12,'#852344'],[8,'#fff7ed'],[4,'#ff618b']]){g.lineWidth=w;g.strokeStyle=c;g.stroke(p)}
+   g.fillStyle=grad(['#ffb3c9','#ff6599','#ed225f'],-18,16);g.fill(p)
+   g.fillStyle='#b31851';g.fill(new Path2D('M4 0Q33 -8 21 -1L4 4'))
+   dot(31,-11,3,'#fff');g.restore()
+  }
+  jewel(0,0,16,0);g.restore()
+ }
+ function bubble(x,y,r){
+  g.save();g.translate(x,y)
+  dot(0,0,r,'#f4feff');dot(0,0,r*.88,grad(['#81e7ff','#4bb7ef','#edd9ff'],-r,r))
+  dot(-r*.28,-r*.31,r*.29,'white');dot(r*.38,r*.27,r*.12,'white');g.restore()
+ }
+ function berry(x,y,s,t){
+  g.save();g.translate(x,y);g.rotate(t);g.scale(s,s)
+  const b=new Path2D('M0 30 C-13 30 -44 -20 -14 -24 Q0 -28 14 -24 C44 -20 13 30 0 30Z')
+  g.lineWidth=10;g.strokeStyle='#702133';g.stroke(b);g.lineWidth=6;g.strokeStyle='#fff9cf';g.stroke(b)
+  g.fillStyle=grad(['#ff94a3','#ff345a','#bd022e'],-22,28);g.fill(b)
+  for(let j=0;j<3;j++)for(let i=0;i<3-j;i++)dot((i-(2-j)/2)*13,12*j-9,2.6,'#fff5ae')
+  const leaf=new Path2D('M0 -21Q-18 -35 -23 -30L-12 -20L-23 -13L-6 -17L0 -9L6 -17L23 -13L12 -20L23 -30L4 -24L2 -36Z')
+  g.strokeStyle='#fff8d9';g.lineWidth=4;g.stroke(leaf);g.fillStyle='#77bc68';g.fill(leaf);g.restore()
+ }
+ function title(text,x,y,size,u,variant){
+  const k=variant,p=palettes[k],v=clamp(u/.31),z=.75+.25*ease(v)+.09*Math.sin(v*Math.PI)
+  g.save();g.translate(x,y+4);g.scale(size/100*z,size/100*z)
+  g.lineJoin='round';g.lineCap='round';g.textAlign='center';g.textBaseline='middle'
+  g.font='900 100px "Noto Sans CJK JP"'
+  const latin=!!letters[text[0]],long=!latin&&text.length>3
+  const chars=latin?[...text].map(ch=>letters[ch]):[...text],n=chars.length,span=latin?103:long?106:115
+  function row(w,c,dy=0){
+   g.fillStyle=g.strokeStyle=c;g.lineWidth=(latin?21:0)+w
+   for(let j=0;j<n;j++){
+    const d=j-(n-1)*.5
+    const hop=clamp((u-.044*j)/.32)
+    g.save();g.translate(d*span+(long&&j===n-1?-16:0),dy+((latin||long?4:9)*d*d)-(latin||long?7:4)-13*Math.sin(Math.PI*hop)+2.2*Math.sin(u*5+j*1.45))
+    g.rotate(d*(latin||long?.073:.135)+.025*Math.sin(u*5+j))
+    if(latin)g.stroke(chars[j])
+    else{if(w)g.strokeText(chars[j],0,0);g.fillText(chars[j],0,0)}
+    g.restore()
+   }
+  }
+  const face=grad(p.slice(5)),edge=grad([p[2],'#fff8cc',p[2],p[1],p[2]])
+  row(50,p[0],9);row(46,p[1],6);row(46,p[0]);row(39,edge);row(30,p[3]);row(latin?17:13,p[4]);row(latin?7:4,p[8],1);row(latin?4:1,face,-1)
+  row(0,grad(['#ffffff80','#ffffff08','#ffffff00','#fff0','#fff3']),-3)
+  const sx=-415+((u+.11)%1.44)*580
+  const shine=g.createLinearGradient(sx-55,-12,sx+44,22)
+  ;['#fff0','#fff5','#ffffffe6','#fff3','#fff0'].forEach((c,i)=>shine.addColorStop(i/4,c))
+  row(0,shine)
+  const wing=(n-1)*span/2+(latin?58:66),wave=Math.sin(u*5)
+  for(let s of [-1,1]){
+   const a=s*wing
+   if(text==='突入'){sparkle(a,0,9+3*wave,'#ffef95');continue}
+   if(k===0){
+    if(s<0)bow(a+16,-35+4*wave,33,-.42+.08*wave)
+    else jewel(a,36+7*wave,28,.35+.14*wave)
+   }else if(k===1){
+    for(let j=0;j<3;j++)bubble(a+s*(7+17*(j%2)),33-38*j-9*Math.sin(u*4+s+j),[16,10,20][j])
+   }else if(k===2){
+    berry(a,27*s+4*wave,.96,s*.49+.1*wave)
+   }else{
+    if(s<0)jewel(a,37+wave*4,25,-.35)
+    else bow(a-14,-37+wave*4,36,.41+.07*wave)
+   }
+   sparkle(a*.73,49*s+wave*5,8+7*Math.sin(u*4+s)**2,'#fff')
+   sparkle(a*1.1,-36*s,9,'#fff3ad')
+  }
+  for(let j=0;j<3;j++){
+    const a=u*5+2.6*j
+    sparkle((j-1)*Math.min(span,wing*.64),(j===1?1:-1)*(54+Math.sin(a)*4),6+12*Math.max(0,Math.cos(a)),'#fff')
+  }
+  g.restore()
+ }
+ return title
+})()
+function sweetsHeading(lt,age){
+ const style=lt?candyStyle.honey:candyStyle.soda
+ ribbonText('SWEETS',110,14,true)
+ candyTitle(lt?'LT':'RUSH',180,139,lt?30:27,age,style)
+}
 function sevenGlow(age,duration,caption=true,y=125){
  if(age<0||age>=duration)return
- const f=age/duration,amp=ease(age/.09)*ease((duration-age)/.23)
+ const amp=ease(age/.09)*ease((duration-age)/.23)
  rim(age,gold(68,265),amp*.94)
+ if(!caption)return
  g.save();g.globalAlpha=amp
- if(caption){
-  const z=1+.17*Math.sin(Math.PI*sat(age/.32))
-  g.translate(180,y);g.scale(z,z)
-  for(const sign of [-1,1]){
-   flare(sign*64,0,41,'#ffcf4ca6')
-   sparkle(sign*(74+7*Math.sin(Math.PI*f)),0,5,'#fffee1')
-  }
-  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
-  g.font='900 23px "Noto Sans CJK JP",sans-serif'
-  g.transform(1,-.045,-.07,1,0,0)
-  for(const [w,c,h] of [[8,'#6a1634',2],[6,'#ffe189',0],[4,'#a11922',0]]){
-   g.strokeStyle=c;g.lineWidth=w;g.strokeText('超激アツ！',3,h)
-  }
-  g.fillStyle=grad(-11,22,'#fffce1','#fff9cf','#ffcf38','#fff4ae')
-  g.fillText('超激アツ！',3,0)
-  sparkle(-61+122*ease(f),-10,5.5,'#fffde8')
- }
+ candyTitle('超激アツ！',180,y+1,28,age,candyStyle.berry)
  g.restore()
 }
 function heading(title,hot){
  if(!title)return
+ if(rush&&!hot&&title.includes('残り')){
+  const lt=mode==='lt'
+  candyTitle(lt?'LT':'RUSH',135,122,lt?21:17,clock-enteredAt,lt?candyStyle.honey:candyStyle.soda)
+  ribbonTextAt('残り '+rush,224,127,16,true)
+  return
+ }
  g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
  g.font='900 '+(hot?19:18)+'px "Noto Sans CJK JP",sans-serif'
  g.strokeStyle='#6a1736';g.lineWidth=5;g.strokeText(title,180,135)
@@ -1400,7 +1511,8 @@ function roundPanel(){
  const b=bonus,a=b.award,split=a.vstock&&b.set===1,goal=split?500:a.amount
  g.save();panel();g.clip()
  backdrop(clock,a.next==='lt'?2:5);rays(180,222,clock*.36);shower()
- ribbonText(split?'SWEETS BONUS':a.vstock?'V-STOCK 解放！':stageName(a.next)+' へ',131,17,true)
+ if(split)candyTitle('BONUS',180,123,26,clock-winningAt,candyStyle.honey)
+ else ribbonText(a.vstock?'V-STOCK 解放！':stageName(a.next)+' へ',131,17,true)
  plaque(split?'500 玉 ＋ V-STOCK':goal.toLocaleString('en-US')+' 玉 BONUS',161,166,15)
  g.drawImage(symbols[b.digit-1],96,181,60,60)
  ribbonTextAt(b.earned.toLocaleString('en-US')+' 玉',214,204,21)
@@ -1425,14 +1537,14 @@ function modeScreen(){
  }else if(duel){duelLCD(t)
  }else{
   const lt=mode==='lt'
-  ribbonText(stageName(mode),145,22,true)
+  sweetsHeading(lt,clock-enteredAt)
   if(lt){rim(clock,foil(clock),.78);shower()}
   for(let j=0;j<12;j++){
    const a=j*Math.PI/6+.21*clock
    sparkle(180+77*Math.cos(a),214+48*Math.sin(a),1.8+.7*Math.sin(clock*3+j))
   }
-  ribbonText('残り',180,14)
-  prismTitle(String(rush),180,222,54)
+  ribbonText('残り',184,14)
+  prismTitle(String(rush),180,228,52)
   plaque('右打ちで GO を狙おう',287,162,12)
  }
  g.restore()
@@ -2114,7 +2226,7 @@ function moneyShow(t){
  if(t<1.28){
   const u=ease(t/.2)
   fanLines(t,180,211,.76);ripple(180,199,t,131)
-  prismTitle('大当り',180,143,33)
+  candyTitle('BONUS',180,141,37,t,bonusStyle(previous))
   duelNumbers(previous,t,218,57+9*(1-u),true)
   if(t<.22)nightVeil('#fff9d2',.74*(1-u))
  }else if(t<3.98){
@@ -2122,10 +2234,8 @@ function moneyShow(t){
   g.save();g.beginPath();g.roundRect(65,104,230,168,14);g.clip()
   nightPhoto(frameArt[1],166+26*ease(u/2.5),176+8*Math.sin(u*1.4),241+29*ease(u/2.5),.36,.46);g.restore()
   fanLines(t,180,202,.52)
-  const z=1+.72*(1-ease(u/.28))
-  g.save();g.translate(180,240);g.scale(z,z)
-  prismTitle('大当り',0,0,47);g.restore()
   spray(u,104,238);spray(u-.88,253,231)
+  candyTitle('BONUS',180,229,38,u,bonusStyle(previous))
  }else{
   const u=t-3.98,goal=a.vstock?500:a.amount,lt=a.next==='lt'&&!a.vstock
   g.save();g.globalAlpha=.85;rays(180,211,1.16*t);g.restore()
@@ -2133,9 +2243,13 @@ function moneyShow(t){
   ribbonText(a.vstock?'V-STOCK':lt?'SWEETS LT':a.next==='final'?'スイーツ決戦へ':'SWEETS RUSH',143,20,true)
   const v=1-ease(u/.5)
   let text=(v>0?String(Math.floor(goal*(1-v))):goal.toLocaleString('en-US'))
-  g.save();g.translate(180,203);g.scale(1+.13*Math.sin(Math.PI*sat((u-.5)*3)),1+.13*Math.sin(Math.PI*sat((u-.5)*3)))
-  prismTitle(text,0,0,57);g.restore()
-  ribbonText(a.vstock?'玉 ＋ 追加ボーナス':'玉 BONUS',251,19,true)
+  g.save();g.translate(180,198);g.scale(1+.13*Math.sin(Math.PI*sat((u-.5)*3)),1+.13*Math.sin(Math.PI*sat((u-.5)*3)))
+  prismTitle(text,0,0,52);g.restore()
+  if(a.vstock)ribbonText('玉 ＋ 追加ボーナス',251,19,true)
+  else{
+   ribbonTextAt('玉',111,254,19)
+   candyTitle('BONUS',196,250,21,u,bonusStyle(previous))
+  }
   if(u>.5)ripple(180,202,u-.5,136)
   if(u<.3)nightVeil('#fffbd6',.86*(1-ease(u/.3)))
  }
@@ -2156,7 +2270,7 @@ function eventLayer(r,t,p){
   rim(a,foil(a),1)
   if(a<.26){g.save();g.globalAlpha=.84*(1-a/.26);g.fillStyle='#fff9d4';g.fillRect(32,55,296,320);g.restore()}
   fanLines(a,180,198,.85)
-  prismTitle('大当り',180,185,40)
+  candyTitle('大当り',180,155,39,a,bonusStyle(r))
  }else{
   signal(r,t)
   if(p.tier===4||p.tier===5)rim(t,gold(65,285),.94)
@@ -3770,9 +3884,9 @@ function ltShow(t){
  const u=t-4.8,v=t-9.4,w=t-12.6
  if(t<1.2){
   spellField(t,2,1);fanLines(t,180,215,.75);ripple(180,213,t,139)
-  ltStamp('大当り',180,151,39,1+.65*(1-ease(t/.28)),t)
+  candyTitle('BONUS',180,142,37,t,candyStyle.honey)
   duelNumbers(previous,t,222,60+12*(1-ease(t/.3)),true)
-  ribbonText('S W E E T S   B O N U S',277,15,true)
+  ribbonText('S W E E T S',102,14,true)
  }else if(t<5.2){
   const p=sat((t-1.2)/3.6),z=1-Math.pow(1-p,1.49)
   spellField(t,2,1);nightVeil('#4b0515',.32)
@@ -3830,9 +3944,9 @@ function ltShow(t){
    }g.restore()
   }
   const impact=1-ease(v/.38),settle=1-ease(Math.max(0,w)/.32)
-  ltStamp('LT',180,184+21*settle,97,1+.91*impact+.045*Math.cos(7*v),t,true)
-  if(v>.56)ltStamp('SWEETS',180,116+17*settle,24,1+.54*(1-ease((v-.56)/.22)),t)
-  if(v>1)ltStamp('突 入',180,243+22*settle,31,1+.52*(1-ease((v-1)/.28)),t)
+  candyTitle('LT',180,177+20*settle,62+17*impact+1.6*Math.cos(7*v),v,candyStyle.honey)
+  if(v>.56)ltStamp('SWEETS',180,112+17*settle,21,1+.30*(1-ease((v-.56)/.22)),t)
+  if(v>1)candyTitle('突入',180,244+22*settle,27,v-1,candyStyle.honey)
   if(w>=0){
    plaque('1,500 玉 ＋ LT 70 回転',284,177,14)
    ripple(180,205,w,151)
