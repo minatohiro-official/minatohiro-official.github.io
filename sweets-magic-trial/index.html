@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>スイーツマジック LT ｜ しぃゲームズ 通常プレイ・演出体験</title>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>スイーツマジック ｜ 擬似連・星降るティータイム 体験版</title>
 <style>*{margin:0}body{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:100vh;min-height:100dvh;background:#361426;font-family:system-ui,sans-serif;--w:min(100vw,calc((100dvh - 50px)*.5589))}header,canvas{width:100vw;width:var(--w)}header{height:50px;box-sizing:border-box;color:#fff2d6;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px;font-size:clamp(11px,3.6vw,15px);font-weight:bold}button{border:1.5px solid #ffd991;color:#651039;background:linear-gradient(#fff6db,#ffbdac);border-radius:18px;padding:0 13px;height:36px;font:inherit;cursor:pointer;touch-action:manipulation}button:active{background:#ffbb84}canvas{display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}header{container-type:inline-size;padding:0 4px;gap:5px}
 header button{white-space:nowrap;padding:0 10px;font-size:clamp(11px,3.7cqw,14px);min-height:38px}
 #caption{flex:1;text-align:center;line-height:1.28;font-size:clamp(11px,3.95cqw,15px);text-wrap:balance}
@@ -17,12 +17,18 @@ dialog button{width:100%;height:auto;min-height:44px;font-weight:bold}
 .pick[aria-current=true] strong::after{content:'選択中';background:#932d53;color:white;border-radius:20px;padding:5px 9px;font-size:11px}
 #cancel{color:white;background:linear-gradient(#a63a63,#752340);border-color:#813453}
 #confirm p{line-height:1.7;padding:0 5px 13px}#confirm button{margin-bottom:9px}
+#lanes{display:flex;gap:3px}#lanes[hidden]{display:none}
+#lanes button{font-size:clamp(11px,3.6cqw,14px);padding:0 clamp(6px,2.1cqw,10px);height:40px;background:#54213a;color:#ffe9d2;border-color:#9d6574}
+#lanes button[aria-pressed=true]{background:linear-gradient(#fffedf,#ffcb70);color:#662039;border-color:#fff5c9;box-shadow:0 0 5px #ffd78478}
+#lanes button[data-next=true]{border:2px solid #fff7af;box-shadow:0 0 6px #f39469}
+header:has(#lanes:not([hidden])) #caption{font-size:clamp(10px,3.65cqw,14px);min-width:0}
+@container(max-width:355px){header:has(#lanes:not([hidden])) #back{font-size:0}header:has(#lanes:not([hidden])) #back::after{content:'‹ 戻る';font-size:11px}}
 </style>
-<header><button id="back" hidden>‹ 演出選択</button><span id="caption">スイーツマジック</span><button id="trial">試し打ち</button><button id="settings" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>設定</button></header>
+<header><button id="back" hidden>‹ 演出選択</button><span id="caption">スイーツマジック</span><span id="lanes" hidden><button id="aimL">左打ち</button><button id="aimR">右打ち</button></span><button id="trial">試し打ち</button><button id="settings" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>設定</button></header>
 <dialog id="playOptions" aria-labelledby="settingsTitle">
 <h2 id="settingsTitle">プレイ設定</h2>
 <div id="choices">
-<button class="pick" data-play="normal"><strong>通常プレイ</strong><small>持ち玉1,000発。0発で自動補充。<br>ハンドル横の「固定」で連続発射。</small></button>
+<button class="pick" data-play="normal"><strong>通常プレイ</strong><small>画面上で左打ち・右打ちを切り替え。<br>ハンドル横の「固定」で連続発射。<br>持ち玉は0発で1,000発を自動補充。</small></button>
 <button class="pick" data-play="demo"><strong>演出体験</strong><small>リーチやLT突入を選んで再生。</small></button>
 <button class="pick" data-play="practice"><strong>試し打ち</strong><small>50発でハンドルの強さや玉の動きを確認。</small></button>
 </div>
@@ -44,7 +50,22 @@ for(let i=pins.length-1;i>=0;i--){
 }
 pins.push([286,127],[312,141],[295,163],[296,248],[313,336],[312,398],[208,402],[227,415])
 walls.push([270,325,288,387],[288,387,288,416])
+// A sprung crossover at the crown. A fast ball opens it from the left.
+// Contact depends only on velocity and position, never the result or game mode.
+function crown(b,prevX){
+ if(b.y>108||b.y<56||b.rail)return
+ if(b.crossAt!=null&&b.t-b.crossAt<.04)return
+ const side=prevX<180?-1:1
+ const slope=b.y<79?.49:0,limit=6.5+.49*Math.min(17,b.y-62)
+ if((b.x-180)*side>=limit)return
+ if(side<0&&b.vx>=390){b.crossAt=b.t;return}
+ b.x=180+limit*side
+ const normal=(b.vx*side-b.vy*slope)/(1+slope*slope)
+ if(normal<0){b.vx-=1.61*side*normal;b.vy+=1.61*slope*normal}
+}
 function launch(power=.56,rand=Math.random){
+ // Two stable bands. Keep the standard left setting and its original variance.
+ power=power>=.84?.95+.05*(power-.84)/.16:Math.min(.72,power)
  return {x:21,y:515,t:0,p:power,rail:true,vx:0,vy:0,j:rand()-.5,k:rand()-.5}
 }
 function contact(b,x,y,r,e,vx=0,vy=0){
@@ -70,6 +91,7 @@ function tick(b){
  if(a>=Math.PI/2){b.rail=false;b.vx=45+180*b.p+120*b.j+Math.max(0,b.p-.72)*2050;b.vy=50*b.k-Math.max(0,b.p-.72)*270}
  return
  }
+ const prevX=b.x
  b.vy+=850*dt
  b.x+=b.vx*dt;b.y+=b.vy*dt
  if(b.x<37.5&&b.y<104){b.x=37.5;b.vx=Math.abs(b.vx)*.3}
@@ -82,6 +104,14 @@ function tick(b){
  for(let i=0;i<pins.length;i++){
  let p=pins[i];if(Math.abs(b.y-p[1])<8.5)pinSound(i,contact(b,p[0],p[1],8.5,.51))
  }
+ crown(b,prevX)
+
+ // Break a persistent two-pin equilibrium with a small mechanical impulse.
+ // Only a ball nearly at rest above the left windmill qualifies.
+ if(b.x<83&&b.y<170&&Math.abs(b.vx)<4&&Math.abs(b.vy)<4){
+  b.rest=(b.rest||0)+1
+  if(b.rest>=96){b.vx=-36;b.vy=-27;b.rest=0}
+ }else b.rest=0
  for(let w of rotors)if(Math.abs(b.y-w.y)<24){
  for(let i=0;i<5;i++){
  let a=w.a+i*Math.PI*.4,c=Math.cos(a),s=Math.sin(a)
@@ -405,12 +435,13 @@ function advance(){
  if(!active){
   const n=mode==='normal'?holds:mode==='final'?(go===3?1:0):reserve.length
   if(!n||(rush&&clock-enteredAt<1.85)||(!rush&&clock-returnAt<1.65))return
-  active=drawResult(n,randomDraw,mode)
+  teaTick=0
+  active=stageForTrial(drawResult(n,randomDraw,mode))
   if(active.route==="final")newMagic()
   turnAt=clock;hotGrade=0;hotAt=-20;total++;since++;remaining=active.seconds*240
   if(DEBUG)console.log('変動開始',active.mode,active.hit?'当たり':'ハズレ',active.digits,active.pattern,active.seconds+'秒',active.award)
  }
- if(--remaining>0)return
+ if(teaIntro()||--remaining>0)return
  retired={grade:hotGrade};shiftAt=clock
  previous=active;active=null
  if(!previous.fast){
@@ -466,6 +497,7 @@ function step(){
   if(stock-lowStock>=95000){complete=true;stopFiring();return}
  }
  refillIfEmpty()
+ if(teaIntro()){teaRun();return}
  advance();magicTick();updateSweetness();questChime();cue();impact();fxSound();talk()
 }
 
@@ -558,11 +590,11 @@ function fxSound(){
  }
  const ticks=r.seconds*240-remaining
  const early=!r.fast&&r.kind>=3&&r.kind<5
- if(ticks===1&&early)playClip('early',.315)
+ if(ticks===1&&early&&!(r.chain>1))playClip('early',.315)
  if(ticks===Math.round((r.fast?r.seconds*.24:r.seconds===3?.95:2.1)*240)&&r.kind!==5)playClip('stop',early?.14:.35)
  if(!r.kind&&ticks===Math.round(rightAt(r)*240))playClip('stop',.39)
  if(!r.fast&&r.kind>=2){
-  if(r.kind>=3&&r.kind<5&&(ticks===1596||remaining===1668))playClip('ask',.52)
+  if(r.kind>=3&&r.kind<5&&(ticks===1596||remaining===(teaRoute(r)?2112:1668)))playClip('ask',.52)
   if(r.kind>=3&&r.kind<=4&&ticks===2556)playClip('fall',.53)
   if(r.kind>=3&&r.kind<=4&&ticks===3120){playClip('shine',r.kind===3?.32:.54,0,isArcade(r)?5.1:0)}
 
@@ -647,7 +679,8 @@ function talk(){
  if(r.kind===3&&ticks===3150)say('SP',.16)
  if(r.kind===4&&ticks===3150)say('R7',.16)
  if(r.kind===4&&ticks===5800)say('23',.18)
- if(r.kind>=2&&r.kind<5&&remaining===1190)say(total%2?'6':'R3')
+ if(teaRoute(r)){if(ticks===5290)say('6')}
+ else if(r.kind>=2&&r.kind<5&&remaining===1190)say(total%2?'6':'R3')
  if(remaining===132&&r.kind&&!r.hit){
   if(r.kind===1)say(total%2?'9':'10',.1)
   else if(r.kind===2)say('R26',.12)
@@ -1166,7 +1199,7 @@ function modeScreen(){
  g.restore()
 }
 function lowerDisplay(){
- if(!rightPlay()){drawSweets();return}
+ if(!rightPlay()){drawSweets();if(teaRoute(active))teaCue(teaIntro()?Math.min(12.5,teaTick/240):active.chain>1?Math.max(2,active.seconds-remaining/240):active.seconds-remaining/240);return}
  if(showingLT()){plaque('右打ち ▶　払出 '+bonus.earned+' 玉',329,148,11);return}
  if(bonus){plaque('右打ち  ▶▶',329,116,13);return}
  if(!pendingV&&mode==='final'){magicFooter();return}
@@ -1310,6 +1343,7 @@ function pushWindow(){
  if(r.fast)return r.kind>=3&&t>=r.seconds*.44&&remaining>132?2:0
 
  if(r.kind>=3&&t>=6.65&&t<10.65)return 1
+ if(teaRoute(r))return t>=21.2&&t<24.82?2:0
  return remaining<=1668&&remaining>612?2:0
 }
 function readyPush(){
@@ -1322,7 +1356,7 @@ function pushNow(pointer){
  if(w>=3)return magicPush(w,pointer)
  if(!w)return
  enableSound();pushedPhase=w;pushedSpin=active;pushedAt=clock
- if(w===1||w===2&&remaining>370)say('5')
+ if(w===1||w===2&&remaining>370&&!teaRoute(active))say('5')
  playClip('press'+w,.78,0,w===2?Math.max(.04,(remaining-(active.fast?132:558))/240):0)
  draw()
 }
@@ -1373,6 +1407,7 @@ function signal(r,t){
 
 }
 function closingScene(r,t,p){
+ if(teaRoute(r))return
  const rem=(remaining-132)/240
  if(r.kind<2||rem<=0||rem>3.22||r.fast)return
  if(blackout(r)){
@@ -1951,6 +1986,10 @@ function ease(x){x=sat(x);return x*x*(3-2*x)}
 function windowFade(t,a,b,edge=.38){return ease((t-a)/edge)*ease((b-t)/edge)}
 // One unwrapped counter per slot. Round once, then wrap only for the artwork.
 function forwardSymbol(r,t,i,ns,start){
+ if(teaRoute(r)&&r.route!=='teaWin'&&i===1&&t>=25){
+  const at=forwardSymbol(r,24.999,i,ns,start),target=r.hit?(ns[0]+7)%9+1:ns[1],six=target+9*Math.ceil((at-target)/9)
+  return at+(six-at)*ease((t-25)/.59)+(r.hit?ease((t-28.55)/.9):0)
+ }
  const right=rightAt(r),end=r.seconds-.55
  const stop=[r.fast?r.seconds*.24:r.seconds===3?.95:2.1,end,right][i]
  // Choose a forward distance with the required residue. No mid-spin draws.
@@ -2299,6 +2338,10 @@ function toyAt(x,y,scale,angle,paint){
 // All cuts use the spin clock. The three positions come only from forwardSymbol.
 // Behind the glass, between the candy cup and the out chute.
 function lightState(){
+ if(teaIntro()){
+  const t=teaTick/240,hot=t>=3.36,shine=t>=8.36
+  return {t,dark:false,hit:false,red:shine?0:hot?1:.33,rainbow:0,hue:42,strength:hot?1:.3,film:false}
+ }
  if(showingLT()||firstLT()){
   const t=showingLT()?clock-winningAt:12.6+clock-enteredAt,dark=t>=5.2&&t<6.32
   const strength=dark?0:t<5.2?1:t<9.4?ease((t-6.3)/3.1):1
@@ -2306,6 +2349,10 @@ function lightState(){
  }
  const r=active,t=r?r.seconds-remaining/240:0
  const film=r?.kind===5,bonusAge=bonus?(6000-bonus.ticks)/240:0
+ if(teaRoute(r)&&t>24.82){
+  const hit=r.route==='teaWin'||(r.hit&&t>=28.55),dark=!hit&&t>25.35&&(t<26.5||!r.hit)
+  return {t,hit,dark,red:dark||hit?0:.7,rainbow:hit?1:0,hue:t*151%360,strength:hit?1:0,film:false}
+ }
  if(r?.route==='final'){
   let dark=t>=20.6&&t<22.7,hit=r.hit&&t>=22.7
   const q=t<7.8?sat(magic.taps/8):t<15?magic.energy/720:t<20.6?(magic.finalAt>0?1:.5):0
@@ -3020,7 +3067,244 @@ function parfaitQuest(r,t){
  if(r.hit&&t>19.06)ripple(107,154,t-19.06,51)
 }
 
+// A chain extends the presentation of one frozen spin, never the draw.
+let teaChoice=3,teaTick=0
+// Rotate in one new SP scene per four SP opportunities. This selection
+// does not consume a random value or modify the actual draw or prize.
+let trialSP=0
+function stageForTrial(r){
+ if(!normalPlay||r.mode!=='normal'||r.kind!==3)return r
+ const serial=trialSP++
+ const chain=[3,1,2,1,2,1,3,2][serial%8]
+ let route=r.route
+ if(serial%4===0)route=r.hit?(serial%8===0?'teaSave':'teaWin'):'teaMiss'
+ return Object.freeze({...r,chain,route})
+}
+function teaIntro(){return !!active?.chain&&teaTick<(active.chain-1)*1200}
+function teaRun(){
+ const n=teaTick%1200,round=Math.floor(teaTick/1200)
+ if(!teaTick)playClip('early',.265)
+ if(n===315||n===532)playClip('stop',.31)
+ if(n===346&&!round)playClip('glint',.42)
+ if(n===556)playClip('reach',.25,0,.92)
+ if(n===711)playClip('fall',.39,0,.49)
+ if(n===807){
+  playClip('slam',.54,0,.67);playClip('glint',.6,.13)
+  say(round?'R7':'R9',.085)
+ }
+ if(n===1020)playClip(round?'shine':'build',.36,0,1.14)
+ teaTick++
+}
+function teaToken(x,y,gilt){
+ g.save();g.translate(x,y)
+ box(-36,-62,72,124,10,gold(-60,124))
+ box(-34,-60,68,120,9,grad(-60,120,...(gilt?['#84240c','#ffbe18','#fffac1','#ff950a','#8d290e']:['#64142d','#ed143b','#ff8494','#e1002f','#730520'])))
+ for(let d of [-1,1]){
+  line(-22,d*43,22,d*43,1.2,'#ffee9e')
+  teaStar(0,d*44,9,.05)
+  for(let a of [-1,1])sparkle(23*a,d*43,3)
+ }
+ dot(0,0,32,gold(-32,64));dot(0,0,29,grad(-30,60,'#57062c','#e11441','#630020'))
+ prismTitle('続',0,-1,40,gilt?null:'#fffaf1')
+ g.restore()
+}
+function teaChainLCD(){
+ const round=Math.floor(teaTick/1200),t=teaTick%1200/240,a=t-3.36
+ const z=round?2:1,edge=Number(active.digits[0])
+ g.save();panel();g.clip();backdrop(t,a>=0?round?5:4:round?4:0)
+ if(a>=0){rays(180,216,t*1.4);fanLines(t,180,215,.69)}
+ if(t>=2.22&&a<0)ribbonText('リーチ！',111,19)
+ if(round&&t<2.22)prismTitle('×2',180,109,25)
+ for(let i=0;i<3;i++){
+  const end=[1.31,3.36,2.22][i],from=round?[edge,5,edge][i]:Number((previous?.digits||"1-2-3")[i*2])
+  const dest=[edge+9,32,edge+18][i]
+  const q=sat(t/end),u=q<.76?q/.88:1-(1-q)**2/(.48*.88)
+  const p=from+(dest-from)*u,j=Math.round(p),dy=(p-j)*94
+  if(i===1&&(j===32||round&&j===5)){
+   g.save();g.beginPath();g.rect(142,143,76,144);g.clip()
+   teaToken(180,215+dy*144/94,j===32&&round===1);g.restore()
+  }else drawOne(active,t,i,(j-1)%9+1,dy,homeCards)
+ }
+ if(a>=0){
+  const b=ease(a/.22)
+  g.save();g.translate(180,107);g.scale(.6+b*.4,.6+b*.4)
+  prismTitle('×'+(z+1),0,1,31,round?null:'#fff9dd');g.restore()
+  ripple(180,214,a,107);rim(t,round?gold(62,288):'#ff2141',.91)
+  for(let j=0;j<16;j++){
+   let v=(j/16+a*.69)%1,l=2.4*j+t
+   sparkle(180+Math.cos(l)*(48+v*105),214+Math.sin(l)*(69+v*71),4*(1-v))
+  }
+  if(a<.21)flare(180,210,130*(1-a/.21),'#ffffd7')
+  if(a>1.33)flare(180,215,300*ease((a-1.33)/.31)+1,'#ffe6a5')
+ }
+ g.restore()
+}
+
+// The sample's route is frozen before the first frame.
+function teaRoute(r){return !!r?.route?.startsWith('tea')}
+function teaStar(x,y,r,angle=0,lit=true){
+ g.save();g.translate(x,y);g.rotate(angle);g.scale(r/10,r/10)
+ if(lit)flare(0,0,19,'#ffda698c')
+ g.beginPath()
+ for(let j=0;j<10;j++){
+  let a=j*Math.PI/5,d=j%2?5.25:10
+  g.lineTo(Math.sin(a)*d,-Math.cos(a)*d)
+ }
+ g.closePath();g.lineJoin='round'
+ g.strokeStyle=lit?'#a54624':'#ad849c';g.lineWidth=3.6;g.stroke()
+ g.strokeStyle=lit?'#fff9cc':'#754067';g.lineWidth=2.1;g.stroke()
+ g.fillStyle=lit?grad(-10,20,'#fffbe1','#ffed62','#ffa31e','#ffdf70'):'#401941';g.fill()
+ if(lit){sparkle(-2,-3,2.6);dot(2,4,.9,'#fff8ca')}
+ g.restore()
+}
+function teaFlight(path,f,r,t){
+ if(f<0||f>1)return
+ g.save()
+ for(let j=19;j>0;j--){
+  let k=f-j*.009
+  if(k<0)continue
+  let [x,y]=path(k),[a,b]=path(k+.012),z=1-j/20
+  g.globalAlpha=z*.75
+  line(x,y,a,b,r*z,'#ff8d99');line(x,y,a,b,r*.5*z,'#fff2be')
+  if(j%3===0)sparkle(x+Math.sin(j)*11,y+Math.cos(j)*9,2+z,'#ffffc8')
+ }
+ g.globalAlpha=1
+ const [x,y]=path(f)
+ flare(x,y,r*2.6,'#ffbb40ba');teaStar(x,y,r,t*3)
+ g.restore()
+}
+function teaCue(t){
+ if(t<.2||t>13.55)return
+ g.save();panel();g.clip()
+ teaFlight(f=>[269-113*f-112*Math.sin(Math.PI*f),93+237*f*f],(t-.2)/1.24,13,t)
+ if(t>=1.44&&t<13){
+  let a=t-1.44
+  ripple(156,330,a,57);dot(156,330,12,'#572148')
+  teaStar(156,330,10+Math.sin(5*a),.22*Math.sin(3*a))
+  sparkle(156+Math.sin(a*3)*12,330+Math.cos(a*3)*12,2.7)
+ }
+ teaFlight(f=>[156+24*f+33*Math.sin(f*Math.PI),330-138*f],(t-13)/.55,11,t)
+ g.restore()
+}
+function teaCup(x,y,t,count,k){
+ g.save();g.translate(x,y);g.scale(k,k)
+ for(let j=0;j<3;j++){
+  g.beginPath()
+  for(let i=0;i<=24;i++)g.lineTo((j-1)*13+4*Math.sin(i*.25-t*3+j),-3-i*1.55)
+  g.strokeStyle=grad(-38,36,'#ffe5fa00','#fff2f69a','#fff5ff00');g.lineWidth=1.8;g.stroke()
+ }
+ candyEllipse(0,46,55,7,'#18063377')
+ candyEllipse(0,42,54,8,gold(34,17))
+ candyEllipse(0,40,52,7,grad(33,14,'#ffb4de','#fffdeb','#ffb7cd'))
+ candyEllipse(0,40,36,4,'#af285a')
+ shell('M 34 8 C 68 -14 62 29 29 29 L 30 24 C 50 24 60 1 37 14 Z',gold(0,30),'#ffedab',1.6)
+ shell('M -19 31 L -23 40 Q 0 46 23 40 L 19 31 Z',gold(31,13),'#ffedb1',1)
+ const body=g.createLinearGradient(-40,0,40,0)
+ ;['#b52e60','#ff8aaa','#ffe0e5','#ff94c1','#f86598','#cb2a67','#ffe0df'].forEach((c,i)=>body.addColorStop(i/6,c))
+ shell('M -41 0 Q -38 40 0 38 Q 38 40 41 0 Z',body,'#fff4dd',2)
+ shell('M -39 6 Q 0 19 39 6 L 36 13 Q 0 27 -36 13 Z','#fff2e9','#e6a358',1)
+ shell('M -31 20 Q 0 38 31 20 Q 0 46 -31 20 Z','#cd296a')
+ candyEllipse(0,0,42,9,gold(-9,18));candyEllipse(0,-1,39,7,'#ffefe7')
+ candyEllipse(0,1,36,5,grad(-4,10,'#742041','#dc5931','#ffbc4e'))
+ candyEllipse(-9,2,15,1,'#ffefaf')
+ for(let i=-1;i<=1;i++)teaStar(i*19,22-Math.abs(i)*3,i===0?10:8,i*.2,i+1<count)
+ sparkle(-33,-4,3+Math.sin(t*4));sparkle(48,5,2.4)
+ g.restore()
+}
+function teaSky(t){
+ nightFill(grad(60,245,'#130e47','#303785','#9256a1','#fd89ad','#582660'))
+ flare(199,208,111,'#ffabcb85')
+ for(let j=0;j<76;j++){
+  let x=32+(j*117.1+t*(2+j%4))%296,y=64+j*61.23%178
+  let q=.58+.42*Math.sin(j+t*3)
+  if(j%5===0)sparkle(x,y,1+2*q,'#fff8ce')
+  else dot(x,y,.3+q*.65,'#fff6f5')
+ }
+ g.save();g.translate(96,139+Math.sin(t)*2);g.rotate(-.35)
+ flare(0,0,43,'#fff9994f')
+ shell('M 4 -18 C -22 -17 -23 17 3 18 Q 13 18 18 8 C 2 16 -9 -9 4 -18',grad(-18,34,'#ffffe0','#ffc965'),'#ffefc1',1)
+ g.restore()
+ for(let j=0;j<3;j++){
+  let y=218+j*15
+  g.fillStyle=grad(y-20,40,['#ffc7df','#b872ac','#723c89'][j],'#421a55')
+  g.beginPath();g.moveTo(15,320)
+  for(let k=-1;k<13;k++){
+   let x=30+k*30-((t*(5+2*j))%30),h=y+Math.sin(x*.042+j+t*.45)*7
+   g.lineTo(x,h);g.quadraticCurveTo(x+15,h-22,x+30,h+1)
+  }
+  g.lineTo(370,320);g.fill()
+ }
+}
+function teaScene(r,t){
+ let save=r.route==='teaSave',direct=r.route==='teaWin'
+ let finish=direct?24.82:save?28.55:90
+ let lit=t>=finish
+ let dim=direct?0:ease((t-24.9)/.77)*(save?1-ease((t-26.58)/.55):1)
+ let count=lit?3:t>=19.4?2:t>=16.1?1:0
+ let cx=180+42*Math.sin((t-13.55)*1.56)*ease((24.33-t)/1.8)
+ let cy=199+2*Math.sin(t*4)
+ g.save();teaSky(t)
+ if(lit){flare(180,179,144,'#ffeb94');rays(180,190,t);fanLines(t,180,188,.77)}
+ let title=t<15.38?'星降るティータイム':t<20?'星を３つ集めよう！':t<21.2?'あとひとつ！':''
+ if(title)ribbonText(title,110,17,true)
+ let impact=0
+ for(let at of [16.1,19.4,finish]){
+  let a=t-at
+  if(a>=0){impact+=Math.exp(-a*6)*Math.sin(a*16);ripple(cx,cy,a,65)}
+ }
+ let zoom=.98+.11*impact+.055*ease((t-20)/2)
+ teaCup(cx,cy+impact*4,t,count,zoom)
+ for(let i=0;i<2;i++){
+  const at=[16.1,19.4][i],side=i?-1:1
+  const dest=180+42*Math.sin((at-13.55)*1.56)
+  teaFlight(f=>[180+side*78*(1-f)+(dest-180)*f+side*21*Math.sin(f*6.28),144-11*Math.sin(f*Math.PI)+55*f*f],1+(t-at)/2.28,12,t)
+ }
+ if(t>=20.38&&t<24.82){
+  let u=(t-20.38)/4.44
+  teaFlight(f=>[180+Math.sin(f*8)*48*(1-f)+(!direct?49:0)*f**3,159+4*Math.sin(f*12)+42*f**5],u,14+4*Math.sin(u*3),t)
+ }
+ if(!direct&&t>=24.82){
+  let v=ease((t-24.82)/.73),b=save?ease((t-26.45)/.51):0
+  let sx=229+26*v-11*b,sy=198+39*v-18*Math.sin(v*Math.PI)-56*b
+  if(dim>0){g.fillStyle='rgba(15,5,33,'+dim*.79+')';g.fillRect(26,54,310,318)}
+  if(t<27.18||!save){
+   flare(sx,sy,18+9*Math.sin(t*6),'#ffb7428a')
+   teaStar(sx,sy,14-7*v+6*b,v*3+t*.7)
+  }
+  if(save&&t>=26.45){
+   let h=ease((t-26.45)/.46)*(1-ease((t-28.68)/.5))
+   flare(284,188,74*h+.01,'#fff7bec9')
+   picture(3,336-60*h,190+Math.sin(t*6)*3,86,110)
+   ripple(244,181,t-26.94,51)
+   teaFlight(f=>[244-64*f-31*Math.sin(f*Math.PI),181+18*f-77*Math.sin(f*Math.PI)],(t-27.18)/1.37,14,t)
+  }
+ }
+ if(lit){
+  let a=t-finish
+  for(let j=0;j<24;j++){
+   let u=(a*.66+j*.047)%1,angle=j*2.4
+   sparkle(180+Math.sin(angle)*(41+u*116),193+Math.cos(angle)*(28+u*102),1+4*(1-u))
+  }
+  rim(t,foil(t),.9);ripple(180,199,a,132)
+  if(a<.32)flare(180,181,174*(1-a/.32),'#fffdeb')
+  if(direct&&a>.45)ribbonText('星がそろった！',122,19,true)
+ }
+ g.restore()
+}
+function teaChimes(r,n){
+ const at=s=>n===Math.round(240*s)
+ if(at(1.44)&&r.chain===1||at(13.55))playClip('glint',.48)
+ if(at(16.1)||at(19.4))playClip('pocket',.56)
+ if(at(24.82)&&r.route!=='teaWin')playClip('stop',.36)
+ if(r.route==='teaSave'&&at(26.5)){playClip('glint',.55);say('4')}
+ if((r.route==='teaSave'&&at(28.55))||(r.route==='teaWin'&&at(24.82))){playClip('round',.52);playClip('shine',.27,.09,1.7)}
+}
+
 function gameScenes(r,t,layout){
+ if(teaRoute(r)){
+  if(active&&t>=13&&t<29.45)teaScene(r,t)
+  return
+ }
  if(!active||r.fast||r.kind<3)return
  if(r.kind===5)return
  if(t<13)return
@@ -3035,6 +3319,7 @@ function gameScenes(r,t,layout){
  g.restore()
 }
 function questChime(){
+ if(teaRoute(active))return teaChimes(active,active.seconds*240-remaining)
  const r=active
  if(!r||r.fast||r.kind<3||r.kind>4)return
  const n=r.seconds*240-remaining
@@ -3188,6 +3473,7 @@ function ltSurround(){
 }
 
 function lcd(){
+ if(teaIntro()){teaChainLCD();return}
  if(showingLT()){ltShow(clock-winningAt);return}
  if(bonus){
   const age=clock-winningAt
@@ -3227,10 +3513,14 @@ function lcd(){
  const layout=reachLayout(r,t)
  gameScenes(r,t,layout)
  for(let i=0;i<3;i++){
-  const pos=active?forwardSymbol(r,t,i,ns,Number((previous?.digits||'1-2-3')[2*i])):ns[i]
+  const pos=active?forwardSymbol(r,t,i,ns,r.chain>1?[ns[0],5,ns[0]][i]:Number((previous?.digits||'1-2-3')[2*i])):ns[i]
   const j=Math.round(pos),n=(j-1)%9+1,dy=(pos-j)*94
-  drawOne(r,t,i,n,dy,layout)
+  if(r.chain>1&&i===1&&j===5){
+   g.save();g.beginPath();g.rect(142,143,76,144);g.clip()
+   teaToken(180,215+dy*144/94,r.chain===3);g.restore()
+  }else drawOne(r,t,i,n,dy,layout)
  }
+ if(active&&r.chain>1&&t<3.4)prismTitle('×'+r.chain,180,110,25)
  overlayFX(r,t,p)
  if(active)eventLayer(r,t,p)
  g.restore()
@@ -3443,6 +3733,13 @@ function draw(){
   box(x-7,y-4,14,10,5,x===180?teal:'#954866')
   line(x-3,y,x,y+2,1.4,white);line(x,y+2,x+3,y,1.4,white)
  }
+ // The tip follows the passing ball and springs back to the stop.
+ let swing=0
+ for(const b of balls)if(b.crossAt!=null)swing=Math.max(swing,1-ease((b.t-b.crossAt-.035)/.095))
+ g.save();g.translate(180,64);g.rotate(-1.37*swing)
+ shell('M 0 0 L 8 16 L 7 29 Q 0 34 -7 29 L -8 16 Z',gold(0,32),'#933852',1.25);heart(0,21,5,'#b91849')
+ dot(0,0,5,gold(-5,10));dot(0,0,2,'#af2a52');dot(0,30,1.6,'#ffd478')
+ g.restore()
  ruby()
  startCup()
  box(163,524,34,12,5,ink);label('アウト',180,529,8,white)
@@ -3464,8 +3761,13 @@ function draw(){
 let startX,base,id,slider
 function move(e){
  if(id!==e.pointerId)return
- let x=(e.clientX-cv.getBoundingClientRect().left)*360/cv.clientWidth
- power=Math.max(.01,Math.min(1,slider?(x-70)/51:base+(x-startX)/94))
+ let x=(e.clientX-cv.getBoundingClientRect().left)*360/cv.getBoundingClientRect().width
+ const delta=x-startX
+ if(!slider&&Math.abs(delta)<=5){power=base;return}
+ const raw=slider?(x-70)/51:base+(delta-Math.sign(delta)*5)/94
+ // Hysteresis keeps a resting thumb from changing lanes.
+ const right=raw>=(power>=.84?.75:.84)
+ power=right?1:Math.abs(raw-.56)<.045?.56:Math.max(.01,Math.min(.72,raw))
 }
 cv.onpointerdown=e=>{
  let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*360/r.width,y=(e.clientY-r.top)*644/r.height
@@ -3576,7 +3878,11 @@ options.onclick=e=>{
  const r=options.getBoundingClientRect()
  if(e.target===options&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dismissOptions()
 }
-let rightMenu=true,example=-1,practice=false,manual=false,shots=0
+const teaModes=[
+ ['星降るティータイム','成功　／　星が３つそろう',3,1,7,0,'teaWin'],
+ ['星降るティータイム','惜敗　／　こぼれた星',3,1,7,0,'teaMiss'],
+ ['星降るティータイム','復活　／　しぃのひと押し',3,1,7,0,'teaSave']]
+let teaTab=true,rightMenu=false,example=-1,practice=false,manual=false,shots=0
 const backBtn=document.querySelector('#back'),caption=document.querySelector('#caption'),trialBtn=document.querySelector('#trial')
 function returnMenu(){
  stopSample();demoTime=-1;stopFiring();normalPlay=false;practice=false;manual=false;magic?.inputs.clear()
@@ -3586,12 +3892,32 @@ function returnMenu(){
 function tryHandle(){
  startSample(0,true)
 }
+const laneButtons=document.getElementById('lanes'),aimL=document.getElementById('aimL'),aimR=document.getElementById('aimR')
+function setLane(p){
+ if(!manualControls()||complete||practice&&shots>=50)return
+ power=p
+ if(id!=null){
+  if(cv.hasPointerCapture(id))cv.releasePointerCapture(id)
+  id=null;held=locked
+ }
+ enableSound();playClip('select',.33);refreshNav();draw()
+}
+aimL.onclick=()=>setLane(.56)
+aimR.onclick=()=>setLane(1)
 function refreshNav(){
+ const showLane=manualControls()&&!complete&&(!practice||shots<50)
+ if(laneButtons.hidden===showLane)laneButtons.hidden=!showLane
+ if(showLane)for(const btn of [aimL,aimR]){
+  const selected=btn===aimR?power>=.84:power>=.22&&power<.84
+  const next=!selected&&(btn===aimR)===!!rightPlay()
+  if(btn.getAttribute('aria-pressed')!==String(selected))btn.setAttribute('aria-pressed',String(selected))
+  if(btn.dataset.next!==String(next))btn.dataset.next=String(next)
+ }
  const menu=demoTime<0
  const quickAim=manualControls()&&!complete&&(!practice||shots<50)&&(rightPlay()||power>.83)
  const aimText=rightPlay()?'右打ちへ':'左打ちへ'
  if(normalPlay){
-  backBtn.hidden=true;trialBtn.hidden=!quickAim
+  backBtn.hidden=true;trialBtn.hidden=true
   if(quickAim&&trialBtn.textContent!==aimText)trialBtn.textContent=aimText
   const text=complete?'通常プレイ　設定から再スタート':clock-refilledAt<2.8?'1,000発を自動補充しました':locked?'ハンドル固定中　'+Math.round(power*100)+'％':!startedTalk?'通常プレイ　右下を長押し':'通常プレイ'
   if(caption.textContent!==text)caption.textContent=text
@@ -3599,10 +3925,10 @@ function refreshNav(){
  }
  backBtn.hidden=menu
  const allowAuto=!menu&&!practice&&example>=0&&!finished
- trialBtn.hidden=!(menu||allowAuto||quickAim||practice&&shots>=50)
+ trialBtn.hidden=showLane||!(menu||allowAuto||quickAim||practice&&shots>=50)
  const title=menu?'スイーツマジック':practice?
    shots>=50?'50発 終了':held?'試し打ち　'+shots+' / 50 発':shots?'試し打ち　残り '+(50-shots)+' 発':'右下を長押し':
-   (example>=0?examples:modes)[selection][0]
+   (teaTab?teaModes:example>=0?examples:modes)[selection][0]
  const action=quickAim?aimText:menu?'試し打ち':practice?'もう一度':manual?'自動に戻す':'手動にする'
  if(caption.textContent!==title)caption.textContent=title
  if(trialBtn.textContent!==action)trialBtn.textContent=action
@@ -3631,10 +3957,11 @@ drawResult=(n,rng,stage)=>{
  return ordinaryDraw(n,()=>q.shift()??.49,stage)
 }
 function startSample(i,training=false,regular=false){
+ teaTick=0;trialSP=0
  stopSample()
  locked=false;refilled=0;refilledAt=-10
  normalPlay=regular;practice=training;shots=0;manual=training||regular;id=null;startedTalk=false;magic=null;preUntil=0;preIndex=-1;enteredAt=-20;winningAt=-99
- selection=i;example=rightMenu&&!training&&!regular?i:-1;const m=modes[i];enableSound()
+ selection=i;example=rightMenu&&!training&&!regular?i:-1;const m=teaTab&&!training&&!regular?teaModes[i]:modes[i];enableSound()
  pendingV=null;go=0;reserve.length=0;returnAt=-20;mode='normal'
  active=null;remaining=0;power=.56;delay=0;lowStock=1000;complete=false
  for(let k in count)count[k]=0
@@ -3654,8 +3981,8 @@ function startSample(i,training=false,regular=false){
   total=0;since=0;wrapping.length=0;holds=0
   return
  }
- const seconds=durations[m[2]],hit=m[2]===5||m[2]>=3&&randomDraw()<.5,side=m[4],center=hit?side:(side+(randomDraw()<.5?7:9))%9+1
- active=freezeSpin({mode:'normal',award:hit?prize('normal',randomDraw()):null,kind:m[2],route:m[6],pattern:names[m[2]],digits:[side,center,side].join('-'),hit,seconds})
+ const seconds=durations[m[2]],hit=teaTab?m[6]!=='teaMiss':m[2]===5||m[2]>=3&&randomDraw()<.5,side=m[4],center=hit?side:teaTab?6:(side+(randomDraw()<.5?7:9))%9+1
+ active=freezeSpin({mode:'normal',award:hit?prize('normal',teaTab?.4:randomDraw()):null,kind:m[2],chain:teaTab?teaChoice:1,route:m[6],pattern:names[m[2]],digits:[side,center,side].join('-'),hit,seconds})
  remaining=seconds*240-Math.round(m[5]*240);turnAt=clock-m[5]
  if(m[5]){called=m[5]>=rightAt(active)?active:null;hotGrade=sweetness(active,m[5])}
 }
@@ -3667,8 +3994,9 @@ cv.onpointerdown=e=>{
  if(demoTime<0){
   if(Math.hypot(x-307,y-597)<40){tryHandle();tapGame(e);return}
   if(Math.hypot(x-27,y-598)<23){tapGame(e);return}
-  if(y>=46&&y<98){rightMenu=x<180;return}
-  for(let i=0;i<7;i++)if(x>=46&&x<=314&&y>=99+i*59&&y<154+i*59){startSample(i);refreshNav();return}
+  if(y>=46&&y<98){teaTab=x<137;rightMenu=x>=222;return}
+  if(teaTab&&y>=309&&y<362&&x>=51&&x<=309){teaChoice=Math.min(3,1+Math.floor((x-51)/86));return}
+  for(let i=0;i<(teaTab?3:7);i++)if(x>=46&&x<=314&&y>=99+i*59&&y<154+i*59){startSample(i);refreshNav();return}
   return
  }
  const lever=Math.hypot(x-307,y-597)<40
@@ -3700,7 +4028,7 @@ function sampleFrame(now){
     }else{clock+=dt;if(clock-enteredAt>(example===5?1.55:3.2)){demoTime=-1;break}}
     demoTime++;acc-=dt;continue
    }
-   if([220,560,920].includes(demoTime)&&active&&active.kind!==5&&modes[selection][5]===0)awardStart()
+   if(!teaRoute(active)&&[220,560,920].includes(demoTime)&&active&&active.kind!==5&&modes[selection][5]===0)awardStart()
    if(active||bonus)step()
    else{clock+=dt;finished=true}
    demoTime++;acc-=dt
@@ -3712,23 +4040,39 @@ function sampleFrame(now){
   box(0,0,360,556,0,'#28091b8b')
   box(32,36,296,517,22,gold(36,517))
   box(35,39,290,511,20,grad(39,511,'#aa2452','#62133b','#3b1032'))
-  for(let j=0;j<2;j++){
-   const on=rightMenu===(j===0),x=53+j*129
-   box(x,48,125,42,12,on?gold(59,42):'#621436')
-   label(j?'リーチ':'右打ち・LT',x+62.5,69,15,on?wine:cream)
+  for(let j=0;j<3;j++){
+   const on=(teaTab?0:rightMenu?2:1)===j,x=51+j*87
+   box(x,48,84,42,12,on?gold(59,42):'#621436')
+   label(['新作 SP','リーチ','右打ち・LT'][j],x+42,69,13,on?wine:cream)
   }
-  const list=rightMenu?examples:modes
+  if(teaTab){
+   label('擬似連を選択',180,298,13,cream)
+   for(let j=0;j<3;j++){
+    const x=53+j*86,sel=j===teaChoice-1
+    box(x,315,82,40,10,sel?gold(315,40):'#43102e')
+    label(['なし','擬似２連','擬似３連'][j],x+41,335,13,sel?wine:cream)
+   }
+   g.save();g.beginPath();g.roundRect(53,365,254,145,15);g.clip()
+   g.translate(42,308);g.scale(.77,.77);teaSky(14)
+   ribbonText('星降るティータイム',105,18,true)
+   picture(3,242,188,91,111)
+   teaCup(144,185,3,2,1.22)
+   teaFlight(u=>[197-55*u,139+40*u*u],.5,13,.6)
+   g.restore()
+   label('上の３つから結末を選んで再生',180,530,12,cream)
+  }
+  const list=teaTab?teaModes:rightMenu?examples:modes
   for(let j=0;j<list.length;j++){
    let y=99+j*59
    box(53,y,254,54,12,j<3?gold(y,54):'#fff5ea')
    if(j<3)box(55,y+2,250,50,10,grad(y,54,'#fff9de','#ffdebb'))
    const paints=[()=>sweetIcon(4),ripeBerry,()=>picture(1,0,0,23,23),()=>bonbon(),()=>picture(2,0,0,23,23),()=>picture(6,0,0,23,23),()=>picture(rightMenu?7:4,0,0,23,23)]
-   toyAt(79,y+28,1.56,0,paints[j])
+   toyAt(79,y+28,1.56,0,teaTab?[()=>teaStar(0,0,9),()=>teaStar(0,0,9,.3,false),()=>picture(3,0,0,24,25)][j]:paints[j])
    label(list[j][0],188,y+18,15,wine)
    label(list[j][1],188,y+38,11.5,'#85385b')
    label('▶',287,y+27,13,pink)
   }
-  label(rightMenu?'通常プレイは右上の「設定」から':'演出体験のSP・SPSPは当たり50％',180,527,12,cream)
+  if(!teaTab)label(rightMenu?'通常プレイは右上の「設定」から':'演出体験のSP・SPSPは当たり50％',180,527,12,cream)
  }
  requestAnimationFrame(sampleFrame)
 }
