@@ -682,7 +682,7 @@ function acceptPocket(r,b){
 function step(){
  if(complete)return
  clock+=dt
- if(held&&stock>0&&delay<=0){balls.push(launch(power));stock--;lowStock=Math.min(lowStock,stock);delay=144;playClip('fire',.45*quietBoard())}
+ if(held&&stock>0&&delay<=0){balls.push(launch(power));stock--;lowStock=Math.min(lowStock,stock);delay=144;playClip('fire',.12*quietBoard())}
  if(delay>0)delay--
  wheels()
  for(let j=balls.length-1;j>=0;j--){
@@ -764,7 +764,10 @@ function playClip(name,gain=1,delay=0,limit=0,echo=false){
  const src=sound.createBufferSource(),v=sound.createGain(),now=sound.currentTime+delay
  src.buffer=name==='kyuin'?kyuinBank:name==='vSP'?voiceSP:extraMap[name]?concertBank:bank
  if(limit>0)len=Math.min(len,limit)
- v.gain.setValueAtTime(gain,now)
+ // Soften the repeated mechanical transients without changing cue timing.
+ const attack=name==='fire'?.010:name.startsWith('pin')?.003:0
+ v.gain.setValueAtTime(attack?0:gain,now)
+ if(attack)v.gain.linearRampToValueAtTime(gain,now+attack)
  v.gain.setValueAtTime(gain,now+len-Math.min(.09,len*.12))
  v.gain.linearRampToValueAtTime(0,now+len)
  src.connect(v);v.connect(bus);if(echo)addEcho(v,now,len);src.start(now,start,len)
@@ -780,7 +783,7 @@ function quietBoard(){
 }
 function pinSound(i,f){
  if(f<70||clock-lastPin<.071)return
- lastPin=clock;playClip('pin'+i%5,quietBoard()*Math.min(.40,.17+f/1600))
+ lastPin=clock;playClip('pin'+i%5,.38*quietBoard()*Math.min(.40,.17+f/1600))
 }
 const sevenCue=.03,rightCue=sevenCue+trackMap.v15[1]+.14
 function blackout(r){
