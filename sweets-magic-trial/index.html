@@ -268,31 +268,104 @@ function confirmChime(spin){
  return true
 }
 const CHAIN_PUSH=6, CANDY_PUSH=7
+// Each admission owns one immutable forecast and a separate visual progress record.
+// Stage cues can expose a single step or fizzle. They never call the draw RNG.
+const reveals=new WeakMap()
+function rememberCandy(item,style){
+ reveals.set(item,{style,level:0,changed:-100,tease:-100,events:new Set(),prompt:null})
+ return item
+}
+function previewColor(item){return reveals.get(item)?.level||0}
+function revealAge(item){return clock-(reveals.get(item)?.changed??-100)}
+function candyCue(item,key,limit,feint=false){
+ const state=reveals.get(item)
+ if(!state||state.events.has(key))return
+ state.events.add(key)
+ const ceiling=Math.min(item.rank,limit,item===wrapping[0]&&active&&item.spin.hit?6:5)
+ if(feint||state.level>=ceiling){
+  if(feint||state.level>0&&limit>=2)state.tease=clock
+  return
+ }
+ state.level++
+ state.changed=clock
+ if(state.level===6){
+  if(confirmChime(item.spin))rainbowAt=clock
+ }else if(state.level>=2)playClip('glint',.23,0,.36)
+}
 function holdPrompt(){
- if(!active||active.fast||rightPlay()||teaIntro()||active.kind===5||complete||mode!=='normal')return
- const t=active.seconds-remaining/240
- if((active.kind&&t>3.07)||remaining<180)return
+ if(!active||active.fast||rightPlay()||teaIntro()||complete||mode!=='normal'||pushWindow())return
  return wrapping.find(item=>{
-  const r=reveals.get(item)
-  return r&&!r.pressed&&clock<r.at&&clock>=item.born+.36
+  const p=reveals.get(item)?.prompt
+  return p&&p.owner===active&&clock<p.end
  })
 }
+function offerCandy(item,key,feint){
+ const state=reveals.get(item)
+ if(!state||state.events.has(key)||state.prompt||holdPrompt())return
+ state.prompt={key,feint,owner:active,end:clock+2.4}
+}
+function resolveCandy(item){
+ const state=reveals.get(item),p=state?.prompt
+ if(!p)return
+ state.prompt=null
+ candyCue(item,p.key,p.key==='waiting'?1:2,p.feint)
+}
+function progressCandy(key){
+ if(!active||active.fast||rightPlay())return
+ const item=wrapping[0],state=reveals.get(item)
+ if(!state||!item.rank)return
+ const feint=state.style<.22?'reach':state.style<.41?'sp':state.style<.55?'chain0':''
+ if(key==='chain0'||key==='chain1'||key==='reach'){
+  // Leave a step for the logo drop even if there are two continuations.
+  const cap=active.kind>=3?Math.min(3,Math.max(1,item.rank-1)):2
+  candyCue(item,key,cap,feint===key)
+ }else if(key==='sp')candyCue(item,key,4,feint===key)
+ else if(key==='finish'&&item.rank>=5)candyCue(item,key,6)
+}
 function showForecast(){
- if(!holds||rightPlay()||mode!=='normal'||demoTime<0)return
- // Only invite a press if the current scene has room for a full prompt.
- if(active&&!active.fast&&!teaIntro()&&active.kind!==5&&!holdPrompt()){
-  for(const item of wrapping){
-   if(!item?.rank||item.rank<2||reveals.has(item))continue
-   const age=clock-item.born
-   if(age>=.36&&age<.39&&(!active.kind||active.seconds-remaining/240<.6)&&remaining>=740){
-    reveals.set(item,{at:clock+2.25,pressed:false})
-    break
-   }
-  }
+ if(!holds||rightPlay()||mode!=='normal'||demoTime<0||!active||active.fast)return
+ const item=wrapping[0],state=reveals.get(item)
+ const t=active.seconds-remaining/240,kind=active.kind
+ for(const queued of wrapping){
+  const q=reveals.get(queued)
+  if(!q)continue
+  if(q.prompt&&clock>=q.prompt.end)resolveCandy(queued)
+  if(queued===item)continue
+  // Only blue can be seen while another spin is being played.
+  const age=clock-queued.born
+  if(age>=.8&&age<.85&&!kind&&remaining>760&&!teaIntro()&&
+     (queued.rank>=2||q.style<.012))offerCandy(queued,'waiting',!queued.rank||q.style<.15)
+  if(!q.prompt&&age>=1.6&&queued.rank&&!q.events.has('waiting'))candyCue(queued,'waiting',1)
  }
- for(const entry of wrapping){
-  if(entry?.rank===6&&previewColor(entry)===6&&confirmChime(entry.spin))rainbowAt=clock
+ if(!state)return
+ if(!kind){
+  if(active.seconds>3&&t>=.85&&t<.9&&(item.rank===2||!item.rank&&state.style<.012))
+   offerCandy(item,'short',!item.rank||state.style<.18)
+  if(item.rank&&t>=(active.seconds===3?.65:1.25)&&!state.level)candyCue(item,'first',1)
+  if(t>=active.seconds-.86&&state.level<item.rank)candyCue(item,'stop',2)
+  return
  }
+ if(clock-turnAt>=1.05&&!state.level&&item.rank)candyCue(item,'first',1)
+ if(teaIntro())return
+ if(kind<=2){
+  if(t>=4.6&&t<4.65&&(item.rank>=2||state.style<.24))offerCandy(item,'mid',item.rank<2||state.style<.24)
+  if(t>=8.5&&state.level<item.rank)candyCue(item,'slow',3)
+  if(t>=10.55&&state.level<item.rank)candyCue(item,'near',3)
+  if(t>=14.1&&state.level<item.rank)candyCue(item,'late',4)
+  return
+ }
+ if(t>=4.55)progressCandy('reach')
+ if(kind===5){
+  for(const [i,at] of [9.1,15.2,22.9,29.6,32.2].entries())
+   if(t>=at&&state.level<item.rank)candyCue(item,'live'+i,i<4?5:6)
+  return
+ }
+ if(t>=10.65)progressCandy('sp')
+ // Leave space between every change, including the automatic path.
+ if(t>=13.65&&state.level<Math.min(item.rank,4))candyCue(item,'scene',4)
+ if(t>=17.45&&state.level<Math.min(item.rank,5))candyCue(item,'scene2',5)
+ if(t>=20.05&&state.level<Math.min(item.rank,5))candyCue(item,'scene3',5)
+ if(t>=(teaRoute(active)?24.82:active.seconds-3.25))progressCandy('finish')
 }
 const holdColors=[
  ['#ffdeee','#ff83af','#d32464','#7b163f'],
@@ -327,29 +400,15 @@ function enterStart(){
  // Sample only on real entry. Both spin and payout are frozen here.
  const spin=previewDemo?freezeSpin({mode:'normal',seconds:30,award:prize('normal',.4),digits:'7-7-7',hit:true,kind:3,route:'tower',pattern:'SP'}):
    ordinaryDraw(holds+1,randomDraw,'normal',Math.max(0,holds-(active&&!active.fast?1:0)))
- const rank=previewDemo?6:pickPreview(spin,randomDraw())
- const item=Object.freeze({born:clock,spin,rank})
+ const roll=previewDemo?0:randomDraw()
+ const rank=previewDemo?6:pickPreview(spin,roll)
+ const item=rememberCandy(Object.freeze({born:clock,spin,rank}),previewDemo?.8:(roll*100)%1)
  wrapping.push(item)
  if(rank>=4)ringEntry()
  return item
 }
 
 let bellAt=-100,lastBellVoice=-100,previewDemo=false
-const candyTimes=[0,.27,.86,1.47,2.09,2.76,3.45]
-// Store animation state outside the frozen queue. No input changes a draw.
-const reveals=new WeakMap()
-function revealAge(item,grade){
- const r=reveals.get(item)
- return clock-(r&&grade>=2?r.at+.11*(grade-2):item.born+candyTimes[grade])
-}
-function previewColor(item){
- if(!item?.rank)return 0
- let grade=item.rank
- while(grade>0&&revealAge(item,grade)<0)grade--
- // Do not announce a queued jackpot over a different spin's miss sound.
- if(grade===6&&(item!==wrapping[0]||!active||clock-turnAt<.68))grade=5
- return grade
-}
 function ringEntry(){
  bellAt=clock
  playClip('early',.41)
@@ -378,8 +437,19 @@ function previewTrail(){
  if(!holds||rightPlay())return
  for(let i=0;i<holds;i++){
   const item=wrapping[i]
-  if(!item?.rank)continue
+  const state=reveals.get(item)
+  if(!state)continue
   let a=clock-item.born,j=previewColor(item),x=[156,182,205,229][i]
+  const f=(clock-state.tease)/.84
+  if(f>=0&&f<1){
+   g.save();g.globalAlpha=.96*Math.sin(f*Math.PI)
+   for(let n=0;n<6;n++){
+    const ang=n*Math.PI/3+f*1.4,dist=22-11*Math.sin(f*Math.PI)
+    sparkle(x+dist*Math.cos(ang),330+dist*Math.sin(ang),3.7*(1-f)+1,'#fff0c0')
+   }
+   g.restore()
+  }
+  if(!item.rank)continue
   if(a<.39){
    const q=ease(a/.39)
    for(let k=0;k<8;k++){
@@ -389,7 +459,7 @@ function previewTrail(){
    }
   }
   if(!j)continue
-  const age=j===6?clock-rainbowAt:revealAge(item,j),c=holdColors[j][1]
+  const age=j===6?clock-rainbowAt:revealAge(item),c=holdColors[j][1]
   if(age<.83){
    g.save();g.globalAlpha=1-sat((age-.37)/.46)
    const q=ease(age/.28)
@@ -500,8 +570,8 @@ function drawSweets(){
  const Y=331,X=[152,182,209,236]
  const progress=sat((clock-shiftAt)/.31),slide=(1-progress)**3
  const open=active?sat((clock-turnAt-.12)/.34):0
- const age=clock-hotAt
  const stamped=!!wrapping[0]?.spin
+ const age=stamped?revealAge(wrapping[0]):clock-hotAt
  const tier=active?(stamped?previewColor(wrapping[0]):hotGrade):0
  const lit=active&&open>.4,bright=tier>=3
  const candyColor=(stamped?holdColors:flavors)[tier][1]
@@ -534,11 +604,13 @@ function drawSweets(){
  }
  for(let i=0;i<holds;i++){
   const item=wrapping[i],born=item?.born??item??clock-2
-  const grade=previewColor(item),ageAtColor=grade===6?clock-rainbowAt:grade?revealAge(item,grade):10
+  const grade=previewColor(item),ageAtColor=grade===6?clock-rainbowAt:grade?revealAge(item):10
   let a=clock-born,z=sat(a/.36),arr=1-(1-z)**3
   let x=X[i]+(born<shiftAt&&i<3?(X[i+1]-X[i])*slide:0)
   let y=5.8*(1-arr)-2.6*Math.sin(z*Math.PI)-2.4*slide*(1-slide)
   const focus=i===0&&!!active
+  const tease=(clock-(reveals.get(item)?.tease??-100))/.84
+  if(tease>=0&&tease<1)y-=4*Math.sin(tease*Math.PI)*Math.sin(tease*Math.PI*3)
   if(grade)noteSugar(x,grade,ageAtColor)
   g.save();g.translate(x,y)
   if(grade&&ageAtColor<.46){const punch=1+.46*Math.sin(Math.PI*ageAtColor/.46);g.scale(punch,punch)}
@@ -1618,7 +1690,7 @@ function controls(){
  const pressed=demoTime<0?(performance.now()-menuPress)<145:Math.min(clock-pushedAt,clock-restPress)<.145
  pushGem(180,591,1.04,w,pressed||w===4&&magic.inputs.size>0,w?pushProgress(w):1)
  buttonFeedback()
- label('スタート '+count.start+'　ワープ '+count.warp+'　アウト '+count.out,178,629,9,wine)
+ label('スタート '+count.start+'　ワープ '+count.warp+'　OUT '+count.out,178,629,9,wine)
  box(45,635,270,9,4,'#fff4eeed')
  label('BGM・効果音：hitoshi by Senses Circuit　楽曲：魔王魂',180,639,8,wine)
  dot(307,597,24,grad(573,48,'#fff7ee','#ffb0c3','#d5225b','#a1174d'))
@@ -1828,9 +1900,7 @@ function pushNow(pointer){
   enableSound();pulseButton(w);pushedAt=clock
   if(w===CHAIN_PUSH)chainPressed=Math.floor(teaTick/1200)
   else{
-   const item=holdPrompt(),r=reveals.get(item)
-   r.pressed=true;r.at=clock
-   playClip('glint',.36,.06)
+   resolveCandy(holdPrompt())
   }
   playClip('press1',.54,0,.42);draw();return
  }
@@ -1838,9 +1908,11 @@ function pushNow(pointer){
  if(!w){idleButton();draw();return}
  enableSound();pulseButton(w);pushedPhase=w;pushedSpin=active;pushedAt=clock
  if(w===1){
+  progressCandy('sp')
   spTrigger.set(active,active.seconds-remaining/240)
   playClip('fall',.53)
  }
+ if(w===2)progressCandy('finish')
  if(w===1||w===2&&remaining>370&&!teaRoute(active))say('5')
  playClip('press'+w,.78,0,w===2?Math.max(.04,(remaining-(active.fast?132:558))/240):0)
  draw()
@@ -2411,7 +2483,7 @@ function pushGem(x,y,scale,on,down,progress){
 }
 function pushProgress(w){
  if(w===CHAIN_PUSH)return sat((750-teaTick%1200)/190)
- if(w===CANDY_PUSH)return sat(((reveals.get(holdPrompt())?.at??clock)-clock)/2.25)
+ if(w===CANDY_PUSH)return sat(((reveals.get(holdPrompt())?.prompt?.end??clock)-clock)/2.4)
  if(active?.route==='final')return sat(w===3?(7.25-magicTime())/5:w===4?(14.1-magicTime())/5.5:(20.6-magicTime())/5)
  if(w===1)return sat((10.65-active.seconds+remaining/240)/4)
  if(teaRoute(active))return sat((remaining/240-5.18)/3.62)
@@ -3605,6 +3677,7 @@ function teaBeat(){
  if(n===556){playClip('reach',.25,0,.92);if(isSevenReach(active))playClip('glint',.4,.05)}
  if(n===711)playClip('fall',.39,0,.49)
  if(n===807){
+  progressCandy('chain'+round)
   playClip('slam',.54,0,.67);playClip('glint',.6,.13)
   say(round?'R7':'R9',.085)
  }
@@ -4271,7 +4344,7 @@ function draw(){
  g.restore()
  ruby()
  startCup()
- box(163,524,34,12,5,ink);label('アウト',180,529,8,white)
+ box(163,524,34,12,5,ink);label('OUT',180,530,9,white)
  for(let [x,y] of pins){if(y===428)startPinStem(x,y);dot(x+.45,y+1,3,'#92433b44');dot(x,y,3,'#81491c');dot(x,y-.25,2.45,'#e59835');dot(x-.65,y-.95,1.24,'#fff9bf')}
  for(let w of rotors){
  for(let i=0;i<5;i++){
@@ -4512,12 +4585,15 @@ function startSample(i,training=false,regular=false){
  }
  const seconds=durations[m[2]],hit=teaTab?m[6]!=='teaMiss':m[2]===5||m[2]>=3&&randomDraw()<.5,side=!hit&&m[4]===7?5:m[4],center=hit?side:teaTab?side-1:(side+(randomDraw()<.5?7:9))%9+1
  active=freezeSpin({mode:'normal',award:hit?prize('normal',teaTab?.4:randomDraw()):null,kind:m[2],chain:teaTab?teaChoice:1,route:m[6],pattern:names[m[2]],digits:[side,center,side].join('-'),hit,seconds})
+ // Use the same presentation in the selectable reach samples, too.
+ const rank=teaTab?[5,3,6][i]:[4,4,6,2,4,5,3][i]
+ wrapping[0]=rememberCandy(Object.freeze({born:clock-m[5],spin:active,rank}),teaTab&&i===1?.32:.84)
  remaining=seconds*240-Math.round(m[5]*240);turnAt=clock-m[5]
  if(m[5]){called=m[5]>=rightAt(active)?active:null;hotGrade=sweetness(active,m[5])}
 }
 function previewSample(){
  startSample(0)
- previewDemo=true;teaTick=0;turnAt=clock;total=1;since=1
+ wrapping[0]=clock;previewDemo=true;teaTick=0;turnAt=clock;total=1;since=1
  active=freezeSpin({mode:'normal',seconds:6,award:null,digits:'2-4-5',hit:false,kind:0,route:'plain',pattern:names[0]})
  remaining=active.seconds*240
  // One scripted stage ball; tick and acceptPocket handle the actual entry.
