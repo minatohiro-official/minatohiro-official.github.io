@@ -132,7 +132,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
 }
 @media(max-height:612px),(max-width:335px){.meterRow,.binary{min-height:46px}#playOptions.tuning{padding:9px 8px}.meterRow button{width:31px}.meterRow strong{font-size:12px;min-width:38px}.smallNote{font-size:11px}}
 </style>
-<header><button id="back" hidden>‹ 演出選択</button><span id="caption">スイーツマジック</span><span id="lanes" hidden><button id="aimL">左打ち</button><button id="aimR">右打ち</button></span><button id="trial">試し打ち</button><button id="settings" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>設定</button></header>
+<header><button id="back" hidden>‹ 演出選択</button><span id="caption">スイーツマジック</span><span id="lanes" hidden><button id="aimL">左打ち</button><button id="aimR">右打ち</button></span><button id="trial">通常プレイ</button><button id="settings" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>設定</button></header>
 <dialog id="playOptions" aria-labelledby="settingsTitle">
 <h2 id="settingsTitle">プレイ設定</h2>
 <button id="musicOpen" class="pick"><strong>♫　BGM選択</strong><small id="musicSummary"></small></button>
@@ -159,9 +159,8 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
  <div class="resetRow"><button id="resetTune">標準に戻す</button><span id="tuneStatus" role="status">自動保存</span></div>
 </section>
 <div id="choices">
-<button class="pick" data-play="normal"><strong>通常プレイ</strong><small>画面上で左打ち・右打ちを切り替え。<br>ハンドル横の「固定」で連続発射。<br>持ち玉は0発で1,000発を自動補充。</small></button>
+<button class="pick" data-play="normal"><strong>通常プレイ</strong><small>右下のハンドルをタップで連射開始。<br>「停止」で止めて「連射」で再開。<br>上のボタンで左打ち・右打ちを切り替え。<br>持ち玉が0発になると1,000発を自動補充。</small></button>
 <button class="pick" data-play="demo"><strong>演出体験</strong><small>リーチやLT突入を選んで再生。</small></button>
-<button class="pick" data-play="practice"><strong>試し打ち</strong><small>50発でハンドルの強さや玉の動きを確認。</small></button>
 </div>
 <div id="confirm" hidden><p id="confirmMessage"></p><button id="leave"></button></div>
 <button id="cancel">閉じる</button>
@@ -828,7 +827,7 @@ function rightPlay(){return !!(bonus||pendingV||rush)}
 let firstLtAwardPending=false
 // A run starts with the first normal hit. V-STOCK and extra sets in the
 // same award contribute their actual payout but never another hit.
-let series=null,report=null,idleSince=0,idleCalled=false,practiceBye=false
+let series=null,report=null,idleSince=0,idleCalled=false,goodbyeIndex=0
 const reportSeconds=9
 function closeRun(next){
  if(next!=='normal')return
@@ -859,9 +858,7 @@ function watchBreak(){
  if(!manualControls()||document.hidden||complete||options.open)return
  if(rightPlay()||report){idleSince=clock;return}
  if(held||balls.length||active||holds||!voiceFree())return
- if(practice&&shots>=50){
-  if(!practiceBye){practiceBye=true;say('R25')}
- }else if(normalPlay&&!idleCalled&&clock-idleSince>=30){
+ if(startedTalk&&!idleCalled&&clock-idleSince>=30){
   idleCalled=true;say('25')
  }
 }
@@ -1263,7 +1260,7 @@ function currentLine(){
   }
  }
  for(let i=speech.length-1;i>=0;i--){
-  if(demoTime<0&&speech[i].id!=='R23')continue
+  if(demoTime<0&&!['R23','R25'].includes(speech[i].id))continue
   const c=speech[i],age=(c.audioTime?sound.currentTime:clock)-c.start
   if(age<0||age>=c.len)continue
   const now=lineColor(c.id)
@@ -2139,7 +2136,7 @@ function controls(){
  label('カスタム',27,593,9.4,cream)
  label(volume?'♪ '+volume:'消音',27,606,10,'#ffdf91')
  if(manualControls()){
-  const disabled=complete||practice&&shots>=50
+  const disabled=complete
   const c=locked?'#fff9e5':wine
   box(219,566,54,48,12,gold(566,48))
   box(221,568,50,44,10,locked?grad(568,44,'#df3656','#961237'):grad(568,44,'#fffdf6','#ffcfba'))
@@ -2147,10 +2144,9 @@ function controls(){
   else{
    if(locked)box(240.5,575,11,11,2,cream)
    else{
-    g.beginPath();g.arc(246,579.5,4.4,Math.PI,Math.PI*2);g.strokeStyle=c;g.lineWidth=1.8;g.stroke()
-    box(239,579,14,9,2,c);dot(246,583,1.45,'#fff8df')
+    g.beginPath();g.moveTo(241,574);g.lineTo(253,581);g.lineTo(241,588);g.closePath();g.fillStyle=c;g.fill()
    }
-   label(locked?'停止':'固定',246,600,13,c)
+   label(locked?'停止':'連射',246,600,13,c)
   }
  }else{
  box(220,568,53,43,10,w?'#94103e':'#fff2e4ed')
@@ -5079,7 +5075,7 @@ cv.onpointerdown=e=>{
  }
  if(manualControls()&&x>217&&x<275&&y>564&&y<617){
   e.preventDefault()
-  if(complete||practice&&shots>=50)return
+  if(complete)return
   enableSound()
   if(locked)stopFiring()
   else{locked=true;held=true}
@@ -5093,6 +5089,10 @@ cv.onpointerdown=e=>{
  slider=y>579&&y<620&&x>51&&x<141
  if(!slider&&Math.hypot(x-307,y-597)>40)return
  enableSound()
+ if(normalPlay&&!slider){
+  if(complete)return
+  locked=true
+ }
  id=e.pointerId;cv.setPointerCapture(id);startX=x;base=power;held=locked||!slider;move(e)
 }
 window.addEventListener('keydown',e=>{
@@ -5103,11 +5103,18 @@ window.addEventListener('keyup',releaseMagic)
 window.addEventListener('pointerup',releaseMagic)
 window.addEventListener('pointercancel',releaseMagic)
 cv.addEventListener('lostpointercapture',releaseMagic)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)magic?.inputs.clear()})
 cv.onpointermove=move
 cv.onlostpointercapture=cv.onpointercancel=cv.onpointerup=e=>{if(e.pointerId===id){held=locked;id=null}}
-window.onblur=()=>{stopFiring();magic?.inputs.clear()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&manualControls())stopFiring()})
+function releaseControls(){
+ if(id!=null&&cv.hasPointerCapture(id))cv.releasePointerCapture(id)
+ id=null;magic?.inputs.clear()
+ if(manual||example<0)held=locked
+}
+window.addEventListener('blur',releaseControls)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)releaseControls()
+ prev=performance.now();acc=0
+})
 
 // This separate review file selects a result once per replay. Each example is a single spin.
 let demoTime=-1,prev=performance.now(),acc=0,selection=0,finished=false
@@ -5129,7 +5136,7 @@ function stopSample(){
 }
 let normalPlay=false,locked=false,refilled=0,refilledAt=-10
 function balance(){return stock-1000-refilled}
-function manualControls(){return demoTime>=0&&(normalPlay||practice)}
+function manualControls(){return demoTime>=0&&normalPlay}
 function stopFiring(){
  locked=false;held=false;id=null
 }
@@ -5141,12 +5148,10 @@ function refillIfEmpty(){
 const settingsBtn=document.querySelector('#settings'),options=document.querySelector('#playOptions')
 const picks=document.querySelector('#choices'),confirmBox=document.querySelector('#confirm')
 const cancelBtn=document.querySelector('#cancel'),leaveBtn=document.querySelector('#leave')
-const currentPlay=()=>normalPlay?'normal':practice?'practice':'demo'
+const currentPlay=()=>normalPlay?'normal':'demo'
 settingsBtn.onclick=()=>{
  if(options.open)return
- if(id!=null&&cv.hasPointerCapture(id))cv.releasePointerCapture(id)
- id=null;magic?.inputs.clear()
- if(manual||example<0)held=locked
+ releaseControls()
  if(sound)sound.suspend().catch(()=>{})
  for(const b of picks.children)b.setAttribute('aria-current',String(b.dataset.play===currentPlay()))
  picks.hidden=false;confirmBox.hidden=true;cancelBtn.textContent='閉じる'
@@ -5163,11 +5168,11 @@ function dismissOptions(){
 function switchPlay(next){
  const goodbye=normalPlay&&(stock!==1000||startedTalk||total||refilled||complete)&&next!=='normal'
  if(next==='demo')returnMenu()
- else startSample(0,next==='practice',next==='normal')
+ else openNormalPlay()
  dismissOptions();refreshNav()
  if(goodbye){
   enableSound();lastVoiceEnd=quietUntil=-1
-  say('R23',.05,true)
+  say(goodbyeIndex++%2?'R25':'R23',.05,true)
  }
 }
 for(const btn of picks.children)btn.onclick=()=>{
@@ -5191,20 +5196,20 @@ const teaModes=[
  ['星降るティータイム','成功　／　星が３つそろう',3,1,7,0,'teaWin'],
  ['星降るティータイム','惜敗　／　こぼれた星',3,1,5,0,'teaMiss'],
  ['星降るティータイム','復活　／　しぃのひと押し',3,1,7,0,'teaSave']]
-let teaTab=true,rightMenu=false,example=-1,practice=false,manual=false,shots=0
+let teaTab=true,rightMenu=false,example=-1,manual=false
 const backBtn=document.querySelector('#back'),caption=document.querySelector('#caption'),trialBtn=document.querySelector('#trial')
 function returnMenu(){
  report=null;series=null
- stopSample();demoTime=-1;stopFiring();normalPlay=false;practice=false;manual=false;magic?.inputs.clear()
+ stopSample();demoTime=-1;stopFiring();normalPlay=false;manual=false;magic?.inputs.clear()
  if(bus){bus.gain.cancelScheduledValues(sound.currentTime);bus.gain.value=0}
  refreshNav()
 }
-function tryHandle(){
- startSample(0,true)
+function openNormalPlay(initial=false){
+ startSample(0,initial,true)
 }
 const laneButtons=document.getElementById('lanes'),aimL=document.getElementById('aimL'),aimR=document.getElementById('aimR')
 function setLane(p){
- if(!manualControls()||complete||practice&&shots>=50)return
+ if(!manualControls()||complete)return
  power=p
  if(id!=null){
   if(cv.hasPointerCapture(id))cv.releasePointerCapture(id)
@@ -5215,7 +5220,7 @@ function setLane(p){
 aimL.onclick=()=>setLane(.56)
 aimR.onclick=()=>setLane(1)
 function refreshNav(){
- const showLane=manualControls()&&!complete&&(!practice||shots<50)
+ const showLane=manualControls()&&!complete
  if(laneButtons.hidden===showLane)laneButtons.hidden=!showLane
  if(showLane)for(const btn of [aimL,aimR]){
   const selected=btn===aimR?power>=.84:power>=.22&&power<.84
@@ -5224,31 +5229,29 @@ function refreshNav(){
   if(btn.dataset.next!==String(next))btn.dataset.next=String(next)
  }
  const menu=demoTime<0
- const quickAim=manualControls()&&!complete&&(!practice||shots<50)&&(rightPlay()||power>.83)
- const aimText=rightPlay()?'右打ちへ':'左打ちへ'
  if(normalPlay){
   backBtn.hidden=true;trialBtn.hidden=true
-  if(quickAim&&trialBtn.textContent!==aimText)trialBtn.textContent=aimText
-  const text=complete?'通常プレイ　設定から再スタート':clock-refilledAt<2.8?'1,000発を自動補充しました':locked?'ハンドル固定中　'+Math.round(power*100)+'％':!startedTalk?'通常プレイ　右下を長押し':'通常プレイ'
+  const text=complete?'設定から再スタート':
+   !locked?(startedTalk?'停止中　「連射」で再開':'右下をタップで連射'):
+   clock-refilledAt<2.8?'1,000発を自動補充':
+   rightPlay()&&power<.84?'連射中　右打ちへ':
+   !rightPlay()&&power>=.84?'連射中　左打ちへ':
+   power<.22?'連射中　強さを上げて':'連射中　'+Math.round(power*100)+'％'
   if(caption.textContent!==text)caption.textContent=text
   return
  }
  backBtn.hidden=menu
- const allowAuto=!menu&&!practice&&example>=0&&!finished
- trialBtn.hidden=showLane||!(menu||allowAuto||quickAim||practice&&shots>=50)
- const title=menu?'スイーツマジック':practice?
-   shots>=50?'50発 終了':held?'試し打ち　'+shots+' / 50 発':shots?'試し打ち　残り '+(50-shots)+' 発':'右下を長押し':
+ const allowAuto=!menu&&example>=0&&!finished
+ trialBtn.hidden=!(menu||allowAuto)
+ const title=menu?'スイーツマジック':
    previewDemo?'先バレ・保留変化':(teaTab?teaModes:example>=0?examples:modes)[selection][0]
- const action=quickAim?aimText:menu?'試し打ち':practice?'もう一度':manual?'自動に戻す':'手動にする'
+ const action=menu?'通常プレイ':manual?'自動に戻す':'手動にする'
  if(caption.textContent!==title)caption.textContent=title
  if(trialBtn.textContent!==action)trialBtn.textContent=action
 }
 backBtn.onclick=returnMenu
 trialBtn.onclick=()=>{
- if(manualControls()&&(!practice||shots<50)){
-  power=rightPlay()?1:.56;refreshNav();draw();return
- }
- if(demoTime<0||practice){tryHandle();return}
+ if(demoTime<0){openNormalPlay();return}
  manual=!manual;held=!manual;id=null
  if(!manual)power=1
  enableSound();refreshNav()
@@ -5482,14 +5485,14 @@ drawResult=(n,rng,stage)=>{
  const q=[example===5?.9:0,examples[example][3],.71,.51]
  return ordinaryDraw(n,()=>q.shift()??.49,stage)
 }
-function startSample(i,training=false,regular=false){
- series=null;report=null;idleSince=clock;idleCalled=false;practiceBye=false
+function startSample(i,initial=false,regular=false){
+ series=null;report=null;idleSince=clock;idleCalled=false
  firstLtAwardPending=false;verdict=null
  teaTick=0;chainPressed=-1;chainWait=0;trialSP=0;pressBursts=[];restPress=-10;menuPress=-10000;bellAt=-100;lastBellVoice=-100;previewDemo=false;duelTicket=null;rainbowAt=-100;confirmed=new WeakSet()
  stopSample()
  locked=false;refilled=0;refilledAt=-10
- normalPlay=regular;practice=training;shots=0;manual=training||regular;id=null;startedTalk=false;magic=null;preUntil=0;preIndex=-1;enteredAt=-20;winningAt=-99
- selection=i;example=rightMenu&&!training&&!regular?i:-1;const m=teaTab&&!training&&!regular?teaModes[i]:modes[i];enableSound()
+ normalPlay=regular;manual=regular;id=null;startedTalk=false;magic=null;preUntil=0;preIndex=-1;enteredAt=-20;winningAt=-99
+ selection=i;example=rightMenu&&!regular?i:-1;const m=teaTab&&!regular?teaModes[i]:modes[i];if(!initial)enableSound()
  pendingV=null;go=0;reserve.length=0;returnAt=-20;mode='normal'
  active=null;remaining=0;power=.56;delay=0;lowStock=1000;complete=false
  for(let k in count)count[k]=0
@@ -5500,7 +5503,7 @@ function startSample(i,training=false,regular=false){
  called=null;impactFor=null;priorBonus=null;priorRound=0;priorRush=0;priorPaid=0
  lastVoiceEnd=-1;pushedSpin=null;pushedAt=-10;pushedPhase=0
  hotGrade=0;hotAt=-10;retired=null;shiftAt=-10;wrapping.length=0;holds=1;wrapping.push(clock-m[5])
- if(practice||normalPlay){
+ if(normalPlay){
   total=0;since=0;wrapping.length=0;holds=0;turnAt=-20;goAt=-20
   refreshNav();return
  }
@@ -5533,7 +5536,7 @@ cv.onpointerdown=e=>{
  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*360/b.width,y=(e.clientY-b.top)*644/b.height
  if(demoTime<0){
   if(Math.hypot(x-180,y-591)<38){idleButton();return}
-  if(Math.hypot(x-307,y-597)<40){tryHandle();tapGame(e);return}
+  if(Math.hypot(x-307,y-597)<40){openNormalPlay();tapGame(e);return}
   if(Math.hypot(x-27,y-598)<23){tapGame(e);return}
   if(y>=46&&y<98){teaTab=x<137;rightMenu=x>=222;return}
   if(teaTab&&x>50&&x<310&&y>=469&&y<544){previewSample();return}
@@ -5542,26 +5545,18 @@ cv.onpointerdown=e=>{
   return
  }
  const lever=Math.hypot(x-307,y-597)<40
- if(lever&&practice&&shots>=50)return
  if(example>=0&&id==null&&(lever||y>579&&y<620&&x>51&&x<141)){manual=true;held=false}
  tapGame(e)
 }
 function sampleFrame(now){
  const menuDelta=Math.min(.1,Math.max(0,(now-prev)/1000))
- if(options.open){prev=now;requestAnimationFrame(sampleFrame);return}
+ if(options.open||document.hidden){prev=now;requestAnimationFrame(sampleFrame);return}
  if(normalPlay){
   acc+=Math.max(0,Math.min(.1,(now-prev)/1000))
   while(acc>=dt){step();acc-=dt}
  }else if(demoTime>=0&&(bank||!volume||!decodeTask)){
   acc+=Math.max(0,Math.min(.1,(now-prev)/1000))
   while(acc>=dt){
-   if(practice){
-    if(shots>=50)held=false
-    if(held&&stock>0&&delay<=0)shots++
-    step()
-    if(shots>=50)stopFiring()
-    demoTime++;acc-=dt;continue
-   }
    if(example>=0){
     if(!finished){
      step()
@@ -5582,7 +5577,7 @@ function sampleFrame(now){
  }
  prev=now;refreshNav();draw()
  if(demoTime<0){
-  if(speech.some(c=>c.id==='R23'&&!c.audioTime)&&!document.hidden)clock+=menuDelta
+  if(speech.some(c=>['R23','R25'].includes(c.id)&&!c.audioTime)&&!document.hidden)clock+=menuDelta
   box(0,0,360,556,0,'#28091b8b')
   box(32,36,296,517,22,gold(36,517))
   box(35,39,290,511,20,grad(39,511,'#aa2452','#62133b','#3b1032'))
@@ -5627,5 +5622,6 @@ function sampleFrame(now){
  }
  requestAnimationFrame(sampleFrame)
 }
+openNormalPlay(true)
 sampleFrame(prev)
 </script></html>
