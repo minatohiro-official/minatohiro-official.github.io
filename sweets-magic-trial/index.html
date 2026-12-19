@@ -546,11 +546,11 @@ function showForecast(){
  if(t>=(teaRoute(active)?24.82:active.seconds-3.25))progressCandy('finish')
 }
 const holdColors=[
- ['#ffdeee','#ff83af','#d32464','#7b163f'],
+ ['#fff8fe','#ffbbda','#ee83b7','#9c476c'],
  ['#cbfdff','#30caff','#0676f4','#11367c'],
  ['#ffffde','#fff842','#efc900','#ad760b'],
  ['#fbe3ff','#cf7cff','#8b29ea','#490875'],
- ['#ffe0db','#ff4246','#d6002a','#8b0e28'],
+ ['#ffd1b8','#ff202c','#ce0015','#810319'],
  ['#fffce0','#ffbe23','#de7606','#753706'],
  ['#fffbee','#ff98ea','#ab49f8','#461371']
 ]
@@ -559,28 +559,38 @@ function rainbowFoil(){
  for(let j=0;j<=9;j++)c.addColorStop(j/9,'hsl('+((clock*120+40*j)%360)+' 99% 64%)')
  return c
 }
-function previewCandy(rank){
+function premiumBerry(){
+ g.save()
+ g.translate(0,1)
+ g.beginPath();g.arc(0,-.6,11.3,0,Math.PI*2)
+ g.lineWidth=2.15;g.strokeStyle=rainbowFoil();g.stroke()
+ g.lineWidth=.56;g.strokeStyle='#fff4b6';g.stroke()
+ ripeBerry()
+ sparkle(-8,-6,2.3+.55*Math.cos(clock*7),'#fff9cf')
+ sparkle(8,5,1.9+.5*Math.sin(clock*7),'#ffed92')
+ g.restore()
+}
+function previewCandy(rank,berry=false){
+ if(rank===6&&berry){premiumBerry();return}
  g.save()
  if(rank>=5)g.translate(0,2)
- if(rank===4)ripeBerry()
- else{
-  macaron(rank,true)
-  if(rank===6){
-   candyEllipse(0,-2,10,5.6,rainbowFoil(),-.18)
-   sparkle(-4,-4,3.5)
-  }
-  if(rank>=5)dessertCrown(rank===6)
- }
+ macaron(rank,true)
+ if(rank>=5)dessertCrown(rank===6)
  g.restore()
+}
+// The existing winning rainbow band is [0.89,1). Its last two points
+// change only the final artwork. No new draw, bonus or advance cue.
+function berryVariant(spin,rank,roll){
+ return !!spin.hit&&!!spin.award&&rank===6&&roll>=.98
 }
 let duelTicket=null
 function enterStart(){
  // Sample only on real entry. Both spin and payout are frozen here.
  const spin=previewDemo?freezeSpin({mode:'normal',seconds:30,award:prize('normal',.4),digits:'7-7-7',hit:true,kind:3,route:'tower',pattern:'SP'}):
    ordinaryDraw(holds+1,randomDraw,'normal',Math.max(0,holds-(active&&!active.fast?1:0)))
- const roll=previewDemo?0:randomDraw()
+ const roll=previewDemo?(previewDemo==='berry'?.99:.92):randomDraw()
  const rank=previewDemo?6:pickPreview(spin,roll)
- const item=rememberCandy(Object.freeze({born:clock,spin,rank}),previewDemo?.8:(roll*100)%1)
+ const item=rememberCandy(Object.freeze({born:clock,spin,rank,berry:berryVariant(spin,rank,roll)}),previewDemo?.8:(roll*100)%1)
  wrapping.push(item)
  if(tune.bell&&rank>=4)ringEntry()
  return item
@@ -683,7 +693,7 @@ function candyEdge(path,fill,stroke,w=.75){
  if(stroke){g.lineJoin='round';g.strokeStyle=stroke;g.lineWidth=w;g.stroke(v)}
 }
 const flavors=[
- ['#ffdeee','#ff83af','#d32464','#7b163f'],
+ ['#fff8fe','#ffbbda','#ee83b7','#9c476c'],
  ['#cbfdff','#37ceff','#067ae5','#103780'],
  ['#ebffc1','#81ee60','#14a65c','#036444'],
  ['#ffe7c9','#ff6758','#ef093c','#93112e'],
@@ -710,15 +720,16 @@ function bonbon(spread=0){
 }
 function macaron(rank,preview=false){
  const [lit,mid,lo,border]=(preview?holdColors:flavors)[rank]
+ const shellFill=preview&&rank===6?rainbowFoil():null
  g.save();g.rotate(-.19)
- candyEdge('M-10 .8 C-10 10 10 10 10 .8Z',grad(0,8,mid,lo,border),border,.88)
- candyEllipse(0,2.7,9.7,2.7,mid)
+ candyEdge('M-10 .8 C-10 10 10 10 10 .8Z',shellFill||grad(0,8,mid,lo,border),border,.88)
+ candyEllipse(0,2.7,9.7,2.7,shellFill||mid)
  for(let j=-4;j<=4;j++)dot(j*2,2.8-.021*j*j*4,.87,j%2?mid:lo)
  candyEllipse(0,1,10.35,2.85,border)
  candyEllipse(0,.75,10.15,2.42,grad(-2,5,'#ffe2a7','#fffef4','#ffd99c'))
  for(let j=-4;j<=4;j++)dot(j*2.1,1.9-.045*j*j,1.05,'#fffbe5')
  candyEllipse(0,-1,10.65,2.45,lo)
- candyEdge('M-10 -1 C-10 -11 10 -11 10 -1 Q0 3 -10 -1Z',grad(-8.9,10,lit,mid,mid,lo),border,.68)
+ candyEdge('M-10 -1 C-10 -11 10 -11 10 -1 Q0 3 -10 -1Z',shellFill||grad(-8.9,10,lit,mid,mid,lo),border,.68)
  for(let j=-4;j<=4;j++)dot(j*2.23,.3-.091*j*j,.85,j%2?lo:mid)
  candyEllipse(-3.4,-5.16,3.25,1.2,'#fff7dfda',-.26)
  dot(1.42,-5.65,.8,'#fffdf6');g.restore()
@@ -736,14 +747,9 @@ function dessertCrown(prism){
  heart(.28,-3.82,2.44,prism?'#bd50e7':'#f1084f')
  g.restore()
 }
-function sweetIcon(rank){
- if(rank===3)ripeBerry()
- else{
-  if(rank>=4)g.translate(0,3)
-  macaron(rank)
-  if(rank>=4)dessertCrown(rank===5)
- }
-}
+// Fast sequences have one intermediate step before red.
+const fastPalette=[0,1,3,4,5,6]
+function sweetIcon(rank){previewCandy(fastPalette[rank])}
 function drawSweets(){
  const Y=331,X=[152,182,209,236]
  const progress=sat((clock-shiftAt)/.31),slide=(1-progress)**3
@@ -752,7 +758,7 @@ function drawSweets(){
  const age=stamped?revealAge(wrapping[0]):clock-hotAt
  const tier=active?(stamped?previewColor(wrapping[0]):hotGrade):0
  const lit=active&&open>.4,bright=tier>=3
- const candyColor=(stamped?holdColors:flavors)[tier][1]
+ const candyColor=holdColors[stamped?tier:fastPalette[tier]][1]
  const hue=tier===(stamped?6:5)?foil(clock):candyColor
  g.save();g.translate(180,Y-1.3);g.scale(.87,.96);g.translate(-180,0)
  box(107,-15.4,146,32.1,15.6,'#47142c')
@@ -802,11 +808,11 @@ function drawSweets(){
   const scale=(.05+.95*arr+.13*Math.sin(Math.PI*z))*(focus?1:.92)
   g.scale(scale,scale)
   if(focus&&open>0){
-   if(open<.62){g.save();g.globalAlpha=1-open/.62;bonbon(open*2);g.restore()}
-   const morph=sat((open-.23)/.77)
-   let pop=age<.44?.23*Math.sin(Math.PI*age/.44):0
-   let sc=morph+.15*Math.sin(morph*Math.PI)+pop
-   g.save();g.scale(sc,sc);if(stamped)previewCandy(tier);else sweetIcon(tier);g.restore()
+   const pop=age<.44?.23*Math.sin(Math.PI*age/.44):0
+   const sc=.92+.08*open+.15*Math.sin(open*Math.PI)+pop
+   g.save();g.scale(sc,sc)
+   if(stamped)previewCandy(tier,item.berry);else sweetIcon(tier)
+   g.restore()
    if(open<1||age<.63){
     let v=open<1?open:sat(age/.63)
     for(let j=0;j<9;j++){
@@ -818,14 +824,14 @@ function drawSweets(){
   }else{
    if(grade){
     g.rotate(Math.sin(clock*3.15)*.12)
-    previewCandy(grade)
-   }else{g.rotate((1-z)*-.45-.11);bonbon()}
+    previewCandy(grade,item.berry)
+   }else{g.rotate((1-z)*-.45);previewCandy(0)}
   }
   g.restore()
  }
  if(retired&&progress<1){
   g.save();g.translate(X[0]-9*progress,-10*progress)
-  g.globalAlpha=1-progress;g.scale(1-progress,1-progress);if(retired.preview)previewCandy(retired.grade);else sweetIcon(retired.grade);g.restore()
+  g.globalAlpha=1-progress;g.scale(1-progress,1-progress);if(retired.preview)previewCandy(retired.grade,retired.berry);else sweetIcon(retired.grade);g.restore()
  }
  g.restore()
 }
@@ -1004,7 +1010,7 @@ function advance(){
   if(DEBUG)console.log('変動開始',active.mode,active.hit?'当たり':'ハズレ',active.digits,active.pattern,active.seconds+'秒',active.award)
  }
  if(teaIntro()||--remaining>0)return
- retired={grade:wrapping[0]?.spin?previewColor(wrapping[0]):hotGrade,preview:!!wrapping[0]?.spin};shiftAt=clock
+ retired={berry:wrapping[0]?.berry,grade:wrapping[0]?.spin?previewColor(wrapping[0]):hotGrade,preview:!!wrapping[0]?.spin};shiftAt=clock
  previous=active;active=null
  if(!previous.fast){
   wrapping.shift();holds--;preIndex--
@@ -2402,7 +2408,7 @@ function candyFlightFX(){
   if(!level||a<0||a>=1.06)continue
   const x=[156,182,205,229][i],col=holdColors[level][1],hot=level>=4
   const rise=ease(a/.29),back=ease((a-.70)/.36),q=rise-back
-  const X=x+(i?8:24)*q,Y=330-(i?48:66)*q
+  const X=x+(i?8:24)*q,Y=330-(i?48:66)*q-(subtitleOn()?(i?34:26)*q:0)
   g.save();panel();g.clip()
   for(let k=0;k<10;k++){
    const v=(k*.13+a*1.9)%1,ang=6*a+k*2.4
@@ -2419,7 +2425,7 @@ function candyFlightFX(){
   g.translate(X,Y)
   const z=1+(i?.85:hot?1.84:1.46)*q+.24*Math.sin(Math.PI*rise)
   g.scale(z,z);g.rotate(.18*Math.sin(a*10)*q)
-  previewCandy(level)
+  previewCandy(level,item.berry)
   sparkle(-10+18*ease((a-.28)/.38),-6,4*q)
   g.restore()
  }
@@ -5470,7 +5476,7 @@ function reflectTuning(){
   b.setAttribute('aria-checked',tune[k]);b.textContent=tune[k]?'ON':'OFF'
  }
  ;[...forecasts.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===tune.forecast))
- document.querySelector('#foreHint').textContent=['保留の色変化と変化あおりを停止','青から虹まで、すべての保留変化','最終色が紫以上のときだけ変化','最終色が赤以上のときだけ変化'][tune.forecast]
+ document.querySelector('#foreHint').textContent=['保留の色変化と変化あおりを停止','全色のマカロンとプレミアム苺保留','最終色が紫以上のときだけ変化','最終色が赤以上のときだけ変化'][tune.forecast]
  document.querySelector('#tuneStatus').textContent=persisted?'自動保存':'この画面を閉じるまで有効'
 }
 function setTune(k,v){
@@ -5557,9 +5563,9 @@ function startSample(i,initial=false,regular=false){
  remaining=seconds*240-Math.round(m[5]*240);turnAt=clock-m[5]
  if(m[5]){called=m[5]>=rightAt(active)?active:null;hotGrade=sweetness(active,m[5])}
 }
-function previewSample(){
+function previewSample(variant='rainbow'){
  startSample(0)
- wrapping[0]=clock;previewDemo=true;teaTick=0;turnAt=clock;total=1;since=1
+ wrapping[0]=clock;previewDemo=variant;teaTick=0;turnAt=clock;total=1;since=1
  active=freezeSpin({mode:'normal',seconds:6,award:null,digits:'2-4-5',hit:false,kind:0,route:'plain',pattern:names[0]})
  remaining=active.seconds*240
  // One scripted stage ball; tick and acceptPocket handle the actual entry.
@@ -5576,7 +5582,7 @@ cv.onpointerdown=e=>{
   if(Math.hypot(x-307,y-597)<40){openNormalPlay();tapGame(e);return}
   if(Math.hypot(x-27,y-598)<23){tapGame(e);return}
   if(y>=46&&y<98){teaTab=x<137;rightMenu=x>=222;return}
-  if(teaTab&&x>50&&x<310&&y>=469&&y<544){previewSample();return}
+  if(teaTab&&x>=53&&x<=307&&y>=474&&y<=537){previewSample(x>=221?'berry':'rainbow');return}
   if(teaTab&&y>=309&&y<362&&x>=51&&x<=309){teaChoice=Math.min(3,1+Math.floor((x-51)/86));return}
   for(let i=0;i<(teaTab?3:7);i++)if(x>=46&&x<=314&&y>=99+i*59&&y<154+i*59){startSample(i);refreshNav();return}
   return
@@ -5637,11 +5643,14 @@ function sampleFrame(now){
    teaCup(144,152,3,2,.87)
    teaFlight(u=>[197-55*u,118+40*u*u],.5,11,.6)
    g.restore()
-   box(53,474,254,63,14,gold(474,63))
-   box(55,476,250,59,13,grad(476,59,'#fffef1','#ffe4d2'))
-   label('先バレ・保留変化を体験',174,492,15,wine)
-   for(let j=1;j<=6;j++)toyAt(58+j*33,518,1.2,0,()=>previewCandy(j))
-   label('▶',288,505,14,pink)
+   box(53,474,162,63,13,gold(474,63))
+   box(55,476,158,59,12,grad(476,59,'#fffef1','#ffe4d2'))
+   label('先バレ・保留変化 ▶',134,492,13,wine)
+   for(let j=0;j<=6;j++)toyAt(71+j*21,517,.90,0,()=>previewCandy(j))
+   box(221,474,86,63,13,gold(474,63))
+   box(223,476,82,59,12,grad(476,59,'#a91e47','#5c0f34'))
+   label('苺保留 ▶',264,491,13,'#fff5d6')
+   toyAt(264,517,1.18,0,premiumBerry)
   }
   const list=teaTab?teaModes:rightMenu?examples:modes
   for(let j=0;j<list.length;j++){
