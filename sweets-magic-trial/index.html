@@ -1271,6 +1271,24 @@ function currentLine(){
   return {...c,age}
  }
 }
+// One caption row. Transition at a break in the recorded line, never by character count.
+// Each entry is [seconds, delimiter]. Keep punctuation and omit the original space.
+const phraseBreaks={
+ '1':[1.56],'2':[3.02],'14':[.98],'15':[1.80],'16':[1.86],'17':[2.13],
+ '22':[1.22,'だけ'],R1:[2.84],R2:[1.30],R4:[1.16],R5:[3.42,'。'],
+ R6:[1.24,'、'],R8:[1.75],R13:[1.97],R14:[1.03],R16:[2.09],
+ R17:[3.54,'。'],R18:[2.12],R20:[1.68],R22:[1.78],R26:[1.68,'。'],
+ '25':[2.72],R23:[3.76],R24:[1.74],R25:[1.72]
+}
+function spokenPhrase(c){
+ const text=spoken[c.id],split=phraseBreaks[c.id]
+ if(!split)return text
+ const [time,delimiter=' ']=split
+ const at=text.indexOf(delimiter)
+ if(at<0)return text
+ const cut=at+delimiter.length
+ return (c.age<time?text.slice(0,cut):text.slice(cut)).trim()
+}
 function drawLine(menu=false){
  if(!tune.captions||menu!==(demoTime<0))return
  const c=currentLine()
@@ -1278,7 +1296,7 @@ function drawLine(menu=false){
  const win=c.color==='gold',hot=c.color==='red'
  const accent=win?'#ffda55':hot?'#ff4655':'#ff96c4'
  const tone=win?'#713913':hot?'#92112a':'#932958'
- const text=spoken[c.id]
+ const text=spokenPhrase(c)
  g.save()
  if(!menu){panel();g.clip()}
  const opening=ease(c.age/.14)
@@ -1290,20 +1308,7 @@ function drawLine(menu=false){
  if(y===153)g.scale(.97,.97)
  g.globalAlpha=Math.min(.4+.6*opening,.16+Math.max(0,c.len-c.age)*9)
  g.textAlign='center';g.textBaseline='middle'
- g.font='900 13.5px "Noto Sans CJK JP",sans-serif'
- let lines=[text]
- const maxW=147,width=s=>g.measureText(s).width
- if(width(text)>maxW){
-  let cost=Infinity
-  for(let i=2;i<text.length-1;i++){
-   if(/[、。！？ーっぁぃぅぇぉゃゅょ]/.test(text[i]))continue
-   const split=[text.slice(0,i).trim(),text.slice(i).trim()]
-   const score=Math.max(...split.map(width))+(/[ ！、？。]/.test(text[i-1])?0:24)
-   if(score<cost){lines=split;cost=score}
-  }
- }
- if(c.id==='25')lines=['おーい、遊ばないの？','寂しいよー']
- const h=lines.length>1?36:25,top=-h/2
+ const maxW=147,h=27,top=-h/2
  const shadow=grad(top,h,win?'#54250cfa':hot?'#49081bfa':'#461133f5','#1b091cf7','#271023f8')
  g.shadowColor='#360a2d85';g.shadowBlur=5
  shell('M-77 '+top+' H86 L97 '+(top+10)+' V'+(h/2-8)+' L89 '+h/2+' H-77 Z',shadow,accent,1.45)
@@ -1319,7 +1324,7 @@ function drawLine(menu=false){
  label('しぃ',-76.5,17.5,10.5,'#fffcec')
  g.fillStyle=win?'#ffdc4e':hot?'#ff4754':'#fff'
  g.font='900 13.5px "Noto Sans CJK JP",sans-serif'
- lines.forEach((s,i)=>g.fillText(s,17,(i-(lines.length-1)/2)*15.5,maxW))
+ g.fillText(text,17,0,maxW)
  g.restore()
 }
 
