@@ -581,7 +581,8 @@ function showForecast(){
   if(t>=active.seconds-.86&&state.level<item.rank&&revealAge(item)>.95)candyCue(item,'stop',2)
   return
  }
- if(clock-turnAt>=1.05&&!state.level&&item.rank)candyCue(item,'first',1)
+ // Let the incoming star settle before the first lift. Later cues retain their timing.
+ if(!state.level&&item.rank&&(teaRoute(active)?teaHoldTime()>=1.7:clock-turnAt>=1.05))candyCue(item,'first',1)
  if(teaIntro())return
  if(kind<=2){
   if(t>=4.6&&t<4.65&&(item.rank>=2||state.style<.24))offerCandy(item,'mid',item.rank<2||state.style<.24)
@@ -878,7 +879,7 @@ function drawSweets(){
    const pop=age<.44?.23*Math.sin(Math.PI*age/.44):0
    const sc=.92+.08*open+.15*Math.sin(open*Math.PI)+pop
    g.save();g.scale(sc,sc)
-   if(stamped)previewCandy(tier,item.berry);else sweetIcon(tier)
+   if(stamped)holdArt(item,tier);else sweetIcon(tier)
    g.restore()
    if(open<1||age<.63){
     let v=open<1?open:sat(age/.63)
@@ -891,8 +892,8 @@ function drawSweets(){
   }else{
    if(grade){
     g.rotate(Math.sin(clock*3.15)*.12)
-    previewCandy(grade,item.berry)
-   }else{g.rotate((1-z)*-.45);previewCandy(0)}
+    holdArt(item,grade)
+   }else{g.rotate((1-z)*-.45);holdArt(item,0)}
   }
   g.restore()
  }
@@ -2453,7 +2454,7 @@ function beginNarrowTray(){
 }
 function lowerDisplay(){
  if(report){resultFooter(report);return}
- if(!rightPlay()){drawSweets();if(teaRoute(active))teaCue(teaIntro()?Math.min(12.5,teaTick/240):active.chain>1?Math.max(2,active.seconds-remaining/240):active.seconds-remaining/240);return}
+ if(!rightPlay()){drawSweets();if(teaRoute(active))teaCue(teaHoldTime());return}
  if(showingLT()){plaque('右打ち › 払出'+bonus.earned+'玉',329,148,11);return}
  if(bonus){
   if(bonus.answer&&clock-winningAt<4.5){
@@ -2794,9 +2795,12 @@ function liftHeight(f){
 }
 function flyingSweet(item,f,x,y,focus,level,age){
  // The parent is the moving tray, including its slide when a hold is consumed.
- const u=age/f.span,q=liftHeight(f),col=holdColors[level][1],hot=level>=4
- const X=x+(f.slot===0?26:0)*q,Y=y-(f.slot===0?104:94)*q
- const target=f.slot===0?(hot?2.85:2.44):1.87
+ // Settle a lift carried over from the waiting queue before the star touches down.
+ const settle=focus&&teaRoute(active)?1-ease((teaHoldTime()-1.08)/.35):1
+ const u=age/f.span,q=liftHeight(f)*(f.at<turnAt?settle:1),col=holdColors[level][1],hot=level>=4
+ const belowPush=focus&&teaRoute(active)&&teaIntro()&&teaTick<807
+ const X=x+(f.slot===0?26:0)*q,Y=y-(belowPush?70:f.slot===0?104:94)*q
+ const target=belowPush?2.12:f.slot===0?(hot?2.85:2.44):1.87
  const base=focus?1:.92,scale=base+(target-base)*q
  g.save()
  for(let k=0;k<10;k++){
@@ -2815,7 +2819,7 @@ function flyingSweet(item,f,x,y,focus,level,age){
  const flip=Math.exp(-(((u-.25)/.044)**2))
  g.scale(scale*(1-.52*flip),scale*(1+.08*flip))
  g.rotate(.13*Math.sin(u*Math.PI*3)*q)
- previewCandy(u<.25?f.from:level,item.berry)
+ holdArt(item,u<.25?f.from:level)
  sparkle(-10+18*ease((u-.28)/.36),-6,4*q)
  g.restore()
 }
@@ -6390,22 +6394,40 @@ function teaChainLCD(){
 
 // The sample's route is frozen before the first frame.
 function teaRoute(r){return !!r?.route?.startsWith('tea')}
-function teaStar(x,y,r,angle=0,lit=true){
+// One active ticket owns the star, both in the tray and during a colour change.
+const teaLand=1.44,teaLeave=13
+function teaHoldTime(){
+ if(teaIntro())return Math.min(12.5,teaTick/240)
+ return Math.max(active.chain>1?2:0,active.seconds-remaining/240)
+}
+function holdArt(item,grade){
+ if(item===wrapping[0]&&teaRoute(active)){
+  const t=teaHoldTime()
+  if(t>=teaLand&&t<teaLeave){
+   const a=t-teaLand
+   teaStar(0,0,10.6+.55*Math.sin(5*a)+1.7*Math.sin(Math.PI*sat(a/.32)),.12*Math.sin(3*a),true,grade)
+   return
+  }
+ }
+ previewCandy(grade,item?.berry)
+}
+function teaStar(x,y,r,angle=0,lit=true,grade=0){
  g.save();g.translate(x,y);g.rotate(angle);g.scale(r/10,r/10)
- if(lit)flare(0,0,19,'#ffda698c')
+ const tint=lit&&grade?holdColors[grade]:null
+ if(lit)flare(0,0,19,tint?tint[1]+'90':'#ffda698c')
  g.beginPath()
  for(let j=0;j<10;j++){
   let a=j*Math.PI/5,d=j%2?5.25:10
   g.lineTo(Math.sin(a)*d,-Math.cos(a)*d)
  }
  g.closePath();g.lineJoin='round'
- g.strokeStyle=lit?'#a54624':'#ad849c';g.lineWidth=3.6;g.stroke()
+ g.strokeStyle=tint?tint[3]:lit?'#a54624':'#ad849c';g.lineWidth=3.6;g.stroke()
  g.strokeStyle=lit?'#fff9cc':'#754067';g.lineWidth=2.1;g.stroke()
- g.fillStyle=lit?grad(-10,20,'#fffbe1','#ffed62','#ffa31e','#ffdf70'):'#401941';g.fill()
+ g.fillStyle=tint?(grade===6?rainbowFoil():grad(-10,20,tint[0],tint[1],tint[2],tint[1])):lit?grad(-10,20,'#fffbe1','#ffed62','#ffa31e','#ffdf70'):'#401941';g.fill()
  if(lit){sparkle(-2,-3,2.6);dot(2,4,.9,'#fff8ca')}
  g.restore()
 }
-function teaFlight(path,f,r,t){
+function teaFlight(path,f,r,t,grade=0){
  if(f<0||f>1)return
  g.save()
  for(let j=19;j>0;j--){
@@ -6418,20 +6440,21 @@ function teaFlight(path,f,r,t){
  }
  g.globalAlpha=1
  const [x,y]=path(f)
- flare(x,y,r*2.6,'#ffbb40ba');teaStar(x,y,r,t*3)
+ flare(x,y,r*2.6,'#ffbb40ba');teaStar(x,y,r,t*3,true,grade)
  g.restore()
 }
 function teaCue(t){
- if(t<.2||t>13.55)return
+ if(t<.2||t>teaLeave+.55)return
  g.save();panel();g.clip()
- teaFlight(f=>[269-113*f-112*Math.sin(Math.PI*f),93+237*f*f],(t-.2)/1.24,13,t)
- if(t>=1.44&&t<13&&!previewColor(wrapping[0])){
-  let a=t-1.44
-  ripple(156,330,a,57);dot(156,330,12,'#572148')
-  teaStar(156,330,10+Math.sin(5*a),.22*Math.sin(3*a))
+ if(t<teaLand){
+  teaFlight(f=>[269-113*f-112*Math.sin(Math.PI*f),93+237*f*f],(t-.2)/(teaLand-.2),13,t)
+ }else if(t<teaLeave){
+  const a=t-teaLand
+  ripple(156,330,a,57)
   sparkle(156+Math.sin(a*3)*12,330+Math.cos(a*3)*12,2.7)
+ }else{
+  teaFlight(f=>[156+24*f+33*Math.sin(f*Math.PI),330-138*f],(t-teaLeave)/.55,11,t,previewColor(wrapping[0]))
  }
- teaFlight(f=>[156+24*f+33*Math.sin(f*Math.PI),330-138*f],(t-13)/.55,11,t)
  g.restore()
 }
 function teaCup(x,y,t,count,k){
