@@ -4691,7 +4691,7 @@ function filmLCD(r,t,p,ns){
  }
  const starts=previous?.digits||'1-2-3'
  const gap=homeCards.gap+(14-homeCards.gap)*move,Y=homeCards.y+(264-homeCards.y)*move
- const notice=roomNotice();if(notice)arrivalCards(notice)
+ const notice=roomNotice();if(notice){roomGreeting(notice);arrivalCards(notice)}
  for(let i=0;i<3;i++){
   const pos=forwardSymbol(r,t,i,ns,Number(starts[2*i])),j=Math.round(pos),n=(j-1)%9+1,dy=pos-j
   const x=180+65*move+(i-1)*gap
@@ -4713,7 +4713,7 @@ function filmLCD(r,t,p,ns){
    g.fillStyle=n%2?'#ff9bb7':'#a1cbff';g.fillText(n,0,0);g.restore()
   }
  }
- if(notice){g.restore();roomGreeting(notice)}
+ if(notice)g.restore()
 }
 
 // Use the spin number only to alternate stories. The draw has already been frozen.
@@ -5818,67 +5818,116 @@ function smallArrival(){
  if(!roomNotice())return false
  return show.arrivalCompact||!!show.zone
 }
+// Compact version for scenes with an independent introductory animation.
 function smallGreeting(){
  const k=roomNotice()
  if(!k||!smallArrival())return
- g.save();panel();g.clip();g.globalAlpha*=k;g.translate(180,116-3*(1-k))
- box(-76,-21,152,43,15,gold(-21,43))
- box(-74.5,-19.5,149,40,14,grad(-20,40,'#fffaf0','#ffe4e9'))
- const art=portraitB.naturalWidth?portraitB:arts[2]
- if(art.naturalWidth){
-  const w=42*art.naturalWidth/art.naturalHeight
-  g.drawImage(art,-57-w/2,-21,w,42)
- }
- label('ステージが変わります',15,-8,10.7,wine,109)
- box(-40,0,111,18,9,'#a02b56')
- label(scenes[show.room],15,9,11.6,'#fff6d9',101)
+ g.save();panel();g.clip();g.globalAlpha*=k;g.translate(180,115-3*(1-k))
+ const color=arrivalTone(show.room)
+ g.save()
+ const sash='M-94 19Q-35 20 90 14L78 0L94 -20Q5 -14 -86 -17L-78 1Z'
+ shell(sash,grad(-18,36,'#581e46',color,'#471037'),gold(-17,36),2)
+ g.clip(new Path2D(sash))
+ const art=show.room===5?arts[6]:portraitB
+ if(art.naturalWidth)g.drawImage(art,-101,-30,84,84*art.naturalHeight/art.naturalWidth)
+ g.restore()
+ g.translate(20,-3);arrivalType(show.room,98,14,true);g.restore()
  if(show.zone){
   const z=show.zone
-  placard(zones[z],0,34,128,['','#ec4586','#7333ae','#a52c38'][z],11.8)
+  g.save();g.globalAlpha*=k;placard(zones[z],180,147,128,['','#ec4586','#7333ae','#a52c38'][z],11.8);g.restore()
  }
- g.restore()
 }
 function arrivalCards(k){
  g.save()
  const compact=smallArrival()
  const cut=compact&&show.zone===3?windowFade(clock-show.zoneAt,0,1.52,.24):0
- g.translate(180,201+(compact?16+30*cut:46)*k)
- if(compact)g.scale(1-(.21+.35*cut)*k,1-((show.zone ? .26 : .22)+.36*cut)*k)
- else g.scale(1-.56*k,1-.62*k)
+ if(compact){
+  g.translate(180,201+(16+30*cut)*k)
+  g.scale(1-(.21+.35*cut)*k,1-((show.zone ? .26 : .22)+.36*cut)*k)
+ }else{
+  g.translate(180,201-92*k)
+  g.scale(1-.84*k,1-.86*k)
+ }
  g.translate(-180,-201)
+}
+function arrivalTone(n){return ['#d52d73','#008079','#e33960','#3440a0','#792586','#c91730','#9c276a'][n]}
+function arrivalType(n,width,size,compact){
+ const txt=scenes[n],color=arrivalTone(n)
+ g.save()
+ g.font='900 '+size+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'
+ g.textBaseline='middle';g.textAlign='center';g.lineJoin='round'
+ g.scale(Math.min(1.12,width/g.measureText(txt).width),1)
+ const q=size/29
+ for(const [thick,shade,offset] of [[9,'#50102c',2.4],[7.6,gold(-16*q,35*q),2],[5.3,'#531128',.6],[3.2,color,0],[1.4,'#5d1625',0]]){
+  g.strokeStyle=shade;g.lineWidth=thick*q;g.strokeText(txt,0,offset*q)
+ }
+ g.fillStyle=grad(-15*q,31*q,'#fffef1','#ffcc4a','#fffde0','#ffc24c','#e97920','#fff3a2')
+ g.fillText(txt,0,0);g.restore()
+ const y=compact?12:24
+ g.save();g.translate(0,y)
+ if(compact)g.scale(.72,.72)
+ g.font='900 11px "Hiragino Sans","Noto Sans CJK JP",sans-serif'
+ g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
+ g.strokeStyle='#4b102f';g.lineWidth=3.3;g.strokeText('ステージが変わります',0,0)
+ g.fillStyle='#fff6df';g.fillText('ステージが変わります',0,0)
+ for(const s of [-1,1]){line(s*58,0,s*72,0,1.1,gold(-1,2));sparkle(s*64,0,2.9,'#fff5ac')}
+ g.restore()
 }
 function roomGreeting(k){
  if(!k||smallArrival())return
  const n=show.room,t=clock-show.change-show.arrivalDelay
- const color=['#b43664','#187c78','#b54463','#51499e','#83479a','#ab2944','#6850a9'][n]
- const shimmer=1+Math.sin(t*4)
- g.save()
- g.globalAlpha*=k
- g.translate(0,-9*(1-k))
- // Full supplied standing artwork, lit from behind. No mask on the character.
- flare(110,164,74,'#fff9eafa')
- candyEllipse(111,214,31,4,'#87244147')
- g.save();g.translate(110-29*(1-k),214)
- const art=portraitB.naturalWidth?portraitB:arts[2]
- if(art.naturalWidth){
-  const h=122,w=h*art.naturalWidth/art.naturalHeight
-  g.shadowColor='#99234f69';g.shadowBlur=8;g.shadowOffsetY=4
-  g.drawImage(art,-w/2,-h,w,h)
+ const color=arrivalTone(n),slide=ease(t/.32),sweep=ease(t/.43)
+ g.save();g.globalAlpha*=k
+ // Sweeping satin behind Shii. Only use the supplied illustrations.
+ const art=n===5?santaPhoto:n===3||n===6?arts[0]:n===0?resultPhoto:portraitB
+ if(art.naturalWidth&&art!==portraitB){
+  const live=art===arts[0],santa=art===santaPhoto
+  const w=(live?460:santa?355:349)+8*t,h=w*art.naturalHeight/art.naturalWidth
+  const x=Math.max(322-w,Math.min(38,(live?141:144)-(live ? .318 : santa ? .55 : .51)*w-24*(1-slide)))
+  const y=Math.min(60,(live?162:santa?161:156)-(live?.281:santa?.303:.218)*h)
+  g.drawImage(art,x,y,w,h)
+ }else if(portraitB.naturalWidth){
+  flare(125,157,144,'#fff7ebf2')
+  g.save();g.translate(0,36*(1-slide))
+  shell('M-8 248 Q135 283 335 71L347 99Q165 286 0 266Z','#fffbe3bf',gold(76,197),1.25)
+  shell('M5 263 Q153 297 348 89Q202 289 5 278Z',color)
+  g.restore()
+  const w=(n===2?275:254)+6*t,h=w*portraitB.naturalHeight/portraitB.naturalWidth
+  g.drawImage(portraitB,141-w*.51-36*(1-slide),77-2*t,w,h)
+ }
+ // The foreground ribbon and title stay above the dedicated caption area.
+ g.save();g.translate(0,24*(1-slide))
+ shell('M8 332Q178 325 345 161L348 249Q225 370 8 379Z',grad(195,145,color+'22',color+'bc','#40052fda'))
+ shell('M-12 279C89 202 220 340 353 159L353 176C207 355 88 212 -12 301Z','#fff7d6ec',gold(186,102),1.5)
+ shell('M-12 300C89 212 209 352 350 177L350 183C204 364 100 222 -12 313Z',color,gold(210,80),1.1)
+ for(let i=0;i<16;i++){
+  const x=50+(i*97+12*t)%255,y=87+(i*59+250-13*t)%203
+  if(x>87&&x<207&&y<220)continue
+  sparkle(x,y,1.8+1.5*Math.sin(3*t+i*.94),'#fff9cb')
  }
  g.restore()
- g.save();g.translate(11*(1-k),0)
- const bubble='M156 119H259Q274 119 274 134V140Q274 155 259 155H156Q146 155 143 148L131 151L141 140V134Q141 119 156 119Z'
- g.shadowColor='#7d163957';g.shadowBlur=5;g.shadowOffsetY=4
- shell(bubble,'#fffaf4',color,2.1)
- g.shadowBlur=g.shadowOffsetY=0
- label('ステージが変わります',207.5,137,12.1,'#79234b',120)
- const ribbon='M142 164Q208 157 274 164L268 180L274 195Q208 189 142 195L148 180Z'
- shell(ribbon,color,'#702544',3.8);shell(ribbon,null,gold(159,36),2)
- label(scenes[n],208,177,14.5,'#fffce5',100)
- heart(154,180,3.2,'#ffe396');heart(262,180,3.2,'#ffe396')
+ // Leave the lower half clear when a candy is raised or its PUSH is offered.
+ const focus=holdPrompt()||wrapping.some(inFlight)
+ g.save()
+ if(focus){g.translate(237,151);g.scale(.68,.69)}
+ else g.translate(195+16*(1-slide),232)
+ g.rotate(-.063)
+ const wing='M-63 8Q-95 1 -103 -18Q-102 -4 -93 1L-102 0Q-98 8 -85 10L-94 12Q-87 18 -72 15Z'
+ for(const side of [-1,1]){
+  g.save();g.scale(side*.94,1)
+  shell(wing,grad(-12,30,'#fff3ba','#edae4d',color,'#891138'),gold(-13,30),1.3)
+  g.restore()
+ }
+ g.scale(.95+.05*slide,.95+.05*slide)
+ arrivalType(n,161,29,false)
+ sparkle(65,-17,4+2*Math.sin(5*t));sparkle(-71,13,2+Math.cos(t*6))
  g.restore()
- sparkle(83,123,2.3+shimmer);sparkle(256,201,3.6-shimmer)
- sparkle(148,110,3+.6*shimmer);sparkle(76,183,3.5-shimmer)
+ if(sweep<1){
+  g.save();g.translate(435*sweep-42,0)
+  shell('M-96 378L23 49H57L-82 378Z','#fffdf2ca')
+  shell('M-78 378L69 49H79L-72 378Z','#ffdd84bc')
+  g.restore()
+ }
  g.restore()
 }
 
@@ -5921,7 +5970,7 @@ function normalRoom(){
  }
  nightVeil(grad(264,100,'#82245100','#50133065'),1)
  if(active&&(!roomNotice()&&!(show.arrivalDelay&&active===show.arrival&&clock-show.change<show.arrivalDelay))&&!show.zone&&!(active.chain>1))placard(scenes[n],180,111,117,n===5?'#ac1d3c':n===4?'#783481':'#993557',12)
- if(active&&!smallArrival()&&active===show.arrival&&clock-show.change<.52){
+ if(active&&show.arrivalDelay&&active===show.arrival&&clock-show.change<.52){
   const q=1-ease((clock-show.change)/.52)
   for(const s of [-1,1]){
    const x=180+s*(1-q)*150
@@ -6044,7 +6093,7 @@ function teaChainLCD(){
  if(round&&t<2.22)prismTitle('×'+z,180,109,25)
  const notice=roomNotice(),spotlight=!notice&&show.zone===3?windowFade(clock-show.zoneAt,0,1.52,.24):0
  g.save()
- if(notice)arrivalCards(notice)
+ if(notice){roomGreeting(notice);arrivalCards(notice)}
  if(spotlight){
   g.translate(180,homeCards.y+41*spotlight)
   g.scale(1-.44*spotlight,1-.44*spotlight);g.translate(-180,-homeCards.y)
@@ -6060,7 +6109,7 @@ function teaChainLCD(){
   }else drawOne(active,t,i,(j-1)%9+1,dy,homeCards)
  }
  g.restore()
- if(notice){g.restore();roomGreeting(notice)}
+ if(notice)g.restore()
  if(a>=0){
   const b=ease(a/.22)
   g.save();g.translate(180,107);g.scale(.6+b*.4,.6+b*.4)
@@ -6447,7 +6496,7 @@ function lcd(){
  const age7=active&&p.reach&&isSevenReach(r)?t-rightAt(r):-1
  const gold7=age7>=0&&age7<(r.fast?.9:1.72)
  if(inShow()){rushLCD(r,t,p,ns);g.restore();return}
- if(!p.tier)normalRoom();else backdrop(t,p.tier)
+ if(!p.tier||roomNotice())normalRoom();else backdrop(t,p.tier)
  if(p.tier>=2||rush){g.save();g.globalAlpha=.36;rays(180,228,t*.32);g.restore()}
  const flashShot=active&&r.heat&&!r.fast&&r.kind>=3&&!p.end&&t-spDropAt(r)>2.09?windowFade(t,12.74,13.82,.21):0
  if(!flashShot&&!(r.kind===4&&!r.fast&&t>=24&&t<26.2)&&p.tier>=3&&(r.fast?t>=r.seconds*.49+2.11/2.1:t>=13)&&!(p.tier===5&&!r.fast)&&!isArcade(r)&&(p.tier===5||r.fast||t<13.35||t>r.seconds-1.55||p.tier===4&&t<26.2))candyScene(t,p.tier)
@@ -6471,7 +6520,7 @@ function lcd(){
  if(flashShot<1){
   g.save();g.globalAlpha*=1-flashShot;gameScenes(r,t,layout);g.restore()
  }
- const notice=roomNotice();if(notice)arrivalCards(notice)
+ const notice=roomNotice();if(notice){roomGreeting(notice);arrivalCards(notice)}
  for(let i=0;i<3;i++){
   const pos=active?forwardSymbol(r,t,i,ns,r.chain>1?[ns[0],5,ns[0]][i]:Number((previous?.digits||'1-2-3')[2*i])):ns[i]
   const j=Math.round(pos),n=(j-1)%9+1,dy=(pos-j)*94
@@ -6483,8 +6532,8 @@ function lcd(){
    teaToken(0,dy*144/94,r.gilt||r.chain===4);g.restore()
   }else drawOne(r,t,i,n,dy,layout)
  }
- if(notice){g.restore();roomGreeting(notice)}
- if(active&&r.chain>1&&t<3.4)prismTitle('×'+r.chain,180,110,25,r.chain===4?foil(clock):r.gilt?null:'#fffaff')
+ if(notice)g.restore()
+ if(active&&!notice&&r.chain>1&&t<3.4)prismTitle('×'+r.chain,180,110,25,r.chain===4?foil(clock):r.gilt?null:'#fffaff')
  overlayFX(r,t,p)
  if(active)eventLayer(r,t,p)
  if(active&&!(r.kind===4&&!r.fast&&t>=24&&t<26.2))heatFX(r,t,p,layout)
