@@ -165,7 +165,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
 <div id="confirm" hidden><p id="confirmMessage"></p><button id="leave"></button></div>
 <button id="cancel">閉じる</button>
 <small style="display:block;text-align:center;margin-top:10px;color:#86415e">確定音「キュイン」 ©スマートマイズ</small></dialog>
-<div id="playField"><canvas width="1080" height="1932" aria-label="スイーツマジック 遊技盤"></canvas><button type="button" id="tuneKey" aria-label="遊技カスタム 音量・光量・演出・楽曲" aria-haspopup="dialog"></button></div><footer id="trackFooter" aria-label="選択中の楽曲"><b></b><span></span><small></small></footer><script src="./shii-lines-8340a244ef.js"></script><script src="./result-portrait-55a0b03294.js"></script><script>
+<div id="playField"><canvas width="1080" height="1932" aria-label="スイーツマジック 遊技盤"></canvas><button type="button" id="tuneKey" aria-label="遊技カスタム 音量・光量・演出・楽曲" aria-haspopup="dialog"></button></div><footer id="trackFooter" aria-label="選択中の楽曲"><b></b><span></span><small></small></footer><script src="./shii-lines-8340a244ef.js"></script><script src="./result-portrait-55a0b03294.js"></script><script src="./result-santa-733e719dcc.js"></script><script>
 const dt=1/240, pins=[],walls=[],rotors=[56.5,303.5].map((x,i)=>({x,y:213,a:0,w:0,s:i?1:-1}))
 const startGate={x:180,pinY:428,lipY:438,gap:11.5,r:5.5,half:12}
 function mirror(x,y){pins.push([x,y],[360-x,y])}
@@ -868,6 +868,8 @@ function closeRun(next){
 function beginLastHolds(){
  // The gate has closed. Only the frozen results already waiting can be revealed.
  makeReport()
+ // Select only the artwork. GO tickets and their awards are already locked.
+ report.santa=reserve.some(ticket=>ticket.hit)&&((!normalPlay&&example===7)||Math.random()<.5)
  Object.assign(report,{checking:true,size:reserve.length,checked:0,next:clock+2.75})
 }
 function revealLastHold(r){
@@ -925,6 +927,8 @@ function countText(txt,x,y,size,limit,rose=false){
  g.fillStyle=rose?grad(-size*.43,size*.89,'#fff','#ffdfeb','#ff3664','#b70541','#ffacb4'):grad(-size*.44,size*.88,'#fffdd2','#ffeb77','#fffddb','#ffaf00','#f37a03','#ffe764')
  g.fillText(txt,0,0);g.restore()
 }
+const santaPhoto=new Image()
+if(window.sweetsSantaPortrait)santaPhoto.src=window.sweetsSantaPortrait
 const resultPhoto=new Image()
 resultPhoto.src=window.sweetsResultPortrait||arts[4].src
 function resultFooter(r){
@@ -950,19 +954,28 @@ function resultLCD(){
  const ink=lt?'#88318d':'#a22352',accent=lt?'#aa4fbe':'#dc386a'
  g.save();panel();g.clip()
  nightFill('#ffedf5')
- if(resultPhoto.naturalWidth){
+ const santa=r.santa&&santaPhoto.naturalWidth>0
+ if(santa){
+  const w=260+4*ease(t/6)
+  g.drawImage(santaPhoto,219-w*.54,160-w*.40,w,w*santaPhoto.naturalHeight/santaPhoto.naturalWidth)
+ }else if(resultPhoto.naturalWidth){
   const w=294+5*ease(t/6)
   g.drawImage(resultPhoto,222-w*.51,59,w,w*resultPhoto.naturalHeight/resultPhoto.naturalWidth)
  }
- const fade=g.createLinearGradient(73,0,165,0)
+ const fade=g.createLinearGradient(santa?85:73,0,santa?157:165,0)
  fade.addColorStop(0,'#ffedf5');fade.addColorStop(1,'#ffedf500');nightFill(fade)
  for(let j=0;j<30;j++){
   const x=44+j*73%271,y=338-(t*16+j*39)%255
   if(x>180&&x<273&&y<182)continue
+  if(santa){
+   const sy=70+(j*47+t*(12+j%6*2))%290
+   if(x<172||x>278||sy>202)dot(x+Math.sin(t+j)*4,sy,.65+j%4*.36,'#ffffffd9')
+  }
   sparkle(x,y,2.4+1.4*Math.sin(j+t*3),j%2?'#fff':'#f4b750')
  }
  rim(t,lt||r.winner?foil(t*.18):gold(65,310),.8)
  g.save();g.translate(0,-14*(1-ease(t/.32)))
+ if(santa){g.translate(14,12);g.scale(.73,.88)}
  box(96,91,153,23,11,gold(91,23))
  box(98,93,149,19,9,grad(93,19,lt?'#dc89dd':'#ff80a7',accent))
  label(lt?'SWEETS LT  RESULT':'SWEETS RUSH  RESULT',172.5,103,11.7,'#fff')
