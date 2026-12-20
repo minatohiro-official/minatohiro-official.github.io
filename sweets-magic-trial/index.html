@@ -1121,6 +1121,7 @@ function startBonus(result){
  if(normalPlay&&result.hit&&(result.mode==='rush'||result.mode==='lt')&&!series.secretOpen){
   series.secretOpen=true
   series.secretAt=clock
+  prepareMusic('shii')
   updateMusicSummary()
  }
  show.encore=0;show.zone=0
@@ -1797,7 +1798,13 @@ function scoreCue(){
  if(bonus){
   const age=clock-winningAt
   if(showingLT())return ['arrival','arrival',age,talk?.53:.91,bonus]
-  if(bonus.shiiSpecial&&secretAvailable('rush')){
+  // The title reveal takes over the shared music channel until this payout ends.
+  if(bonus.chorusAt!=null&&secretAvailable('rush')){
+   const dtSong=clock-bonus.chorusAt
+   if(decodedSongs.shii)return ['unlock','shii',librarySongs.shii.chorus+dtSong,(talk?.22:.435)*librarySongs.shii.trim,bonus]
+   prepareMusic('shii')
+  }
+  if(bonus.shiiSpecial&&series?.secretAt!==winningAt&&secretAvailable('rush')){
    // Lead into the chorus while the right-shot voice plays. One uninterrupted music source.
    if(decodedSongs.shii)return ['ltFirst','shii',librarySongs.shii.ltStart+age,(talk?.20:.435)*librarySongs.shii.trim,bonus]
    prepareMusic('shii')
@@ -5644,7 +5651,10 @@ function songRevealTick(b,age){
  if(b.songTime>=songRevealSpan||awardPrompt()||clock-b.revealAt<2.3||b.mark)return
  const prev=b.songTime??0
  b.songTime=prev+dt
- if(prev<songRevealAt&&b.songTime>=songRevealAt)playClip('glint',.52)
+ if(prev<songRevealAt&&b.songTime>=songRevealAt){
+  b.chorusAt=clock
+  playClip('glint',.28)
+ }
 }
 function songRevealLCD(){
  const u=bonus.songTime,a=u-songRevealAt,open=ease((a+.45)/.45)
@@ -7294,7 +7304,7 @@ examples.push(['RUSHカスタム','モードを選んでPUSH','rush',.2])
 // Per-scene selections are independent of game state and the draw RNG.
 const medleyCuts={"shii": 0.0, "fantasy": 21.13, "shining": 49.74, "bank": 83.33, "burning": 116.24, "end": 144.39}
 const librarySongs={
- shii:{name:'スイートマジック',detail:'歌　しぃちゃん',demo:72.24,ltStart:68.90,start:0,end:212.55,trim:1.31},
+ shii:{name:'スイートマジック',detail:'歌　しぃちゃん',demo:72.24,chorus:75.98,ltStart:68.90,start:0,end:212.55,trim:1.31},
  medley:{name:'スペシャルメドレー',detail:'全5曲の聴きどころをつなぐ',tint:'#cb8628',demo:0,start:0,end:medleyCuts.end,trim:1.28},
  bank:{name:'オリジナル',detail:'通常時の初期曲',tint:'#c2366a',demo:trackMap.normal[0]+7},
  fantasy:{name:'Fantasy 11',detail:'RUSH・LTの初期曲',tint:'#704bb3',demo:10},
@@ -7344,7 +7354,8 @@ let footerState=''
 function updateTrackFooter(){
  const menu=demoTime<0
  const encore=!menu&&songTrack?.part==='encore'
- const special=!menu&&secretAvailable('rush')&&(!!bonus?.shiiSpecial||encore)
+ const unlocked=bonus?.chorusAt!=null
+ const special=!menu&&secretAvailable('rush')&&(unlocked||bonus?.shiiSpecial&&series.secretAt!==winningAt||encore)
  if(!menu&&songReveal()&&bonus.songTime>=songRevealAt){
   if(footerState!=='unlocked'){
    footerState='unlocked';trackFooter.classList.add('special')
@@ -7364,7 +7375,7 @@ function updateTrackFooter(){
   elapsed=medleyTime(elapsed,medleyStart(scene))
   for(const k of ['shii','fantasy','shining','bank','burning'])if(elapsed>=medleyCuts[k])key=k
  }
- const title=medley?'メドレー':encore?'記念ライブ':special?'LT初当たり':scene==='normal'?'通常 選曲':!menu&&mode==='lt'?'LT 選曲':'RUSH・LT 選曲'
+ const title=medley?'メドレー':encore?'記念ライブ':special&&unlocked?'解禁ライブ':special?'LT初当たり':scene==='normal'?'通常 選曲':!menu&&mode==='lt'?'LT 選曲':'RUSH・LT 選曲'
  const stamp=title+key
  if(stamp===footerState)return
  footerState=stamp
