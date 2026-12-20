@@ -1407,6 +1407,7 @@ function enableSound(){
 }
 try{prepareBank()}catch{}
 function playClip(name,gain=1,delay=0,limit=0,echo=false){
+ if(name==='freeze'&&!freezeCue(active))return
  if(!volume||!bus||!trackMap[name]||!gain)return
  if(!tune.metal&&(name==='fire'||name.startsWith('pin')))return
  if(!tune.chime&&name==='kyuin')return
@@ -1449,8 +1450,14 @@ function pinSound(i,f){
  lastPin=clock;playClip('pin'+i%5,.38*quietBoard()*Math.min(.40,.17+f/1600))
 }
 const sevenCue=.03,rightCue=sevenCue+trackMap.v15[1]+.14
+// Use only the immutable ticket. An ordinary finish can still win.
+function freezeCue(r){
+ if(!r?.hit)return false
+ if(r.kind===5)return !r.fast
+ return (r.route==='final'||!r.fast&&r.kind===4)&&((r.flair??0)*17)%1<.5
+}
 function blackout(r){
- return !!(r&&!r.fast&&(r.kind===4?remaining<=584&&remaining>300:r.kind===5&&remaining<=436&&remaining>132))
+ return !!(freezeCue(r)&&!r.fast&&(r.kind===4?remaining<=584&&remaining>300:r.kind===5&&remaining<=436&&remaining>132))
 }
 function fxSound(){
  if(showingLT())return
@@ -1807,7 +1814,7 @@ function scoreCue(){
  if(mode==='final'){
   if(t>=8.9&&t<11.21)return clip('snow',t-8.9,.39)
   if(t>=14.1&&t<15.58)return clip('berry',t-14.1,.52)
-  const level=talk?.16:t>20.6&&t<22.7?.12:clock-pushedAt<.17?.195:t<15.6?.305:.355
+  const level=talk?.16:t>20.6&&t<22.7&&freezeCue(r)?.12:clock-pushedAt<.17?.195:t<15.6?.305:.355
   return ['challenge','challenge',cueIn+clock-enteredAt,level,enteredAt]
  }
  if(r?.kind===5&&!(inShow()&&[2,3,5].includes(show.style))){
@@ -3086,7 +3093,7 @@ function magicTick(){
  if(n===3732&&!active.shiiChance)say('23')
  if(n===3384&&active.shiiChance)say('N10')
  if(n===4452)playClip('build',.46,0,2)
- if(n===4944)playClip('freeze',.61,0,.88)
+ if(n===4944&&freezeCue(active))playClip('freeze',.61,0,.88)
  if(n===5136||n===5316)playClip('round',.37,0,.21)
 
  if(n===5448){
@@ -3358,10 +3365,21 @@ function duelNumbers(r,t,y,size,stop){
  }
 }
 function duelEnding(t,r){
- const a=t-22.7
- nightFill('#12061e')
- if(a>=0&&a<.41&&r.hit){spellField(t,2,1);fanLines(t,180,208,.84,true)}
- if(a<0||r.hit&&a<.41){
+ const a=t-22.7,cut=freezeCue(r)
+ if(!cut&&a<0){
+  // Keep the last seal alive through the two beats and the final PUSH.
+  const beat=Math.max(0,1-4*Math.abs(t-21.4),1-4*Math.abs(t-22.15))
+  spellField(t,2,.72+.24*beat)
+  spellRing(t*.9,180,177,43+4*beat,'#ffeccd')
+  bijou(t,180,177,.94+.12*beat,.8)
+  duelNumbers(r,t,255,38,false)
+  return
+ }
+ if(cut){
+  nightFill('#12061e')
+  if(a>=0&&a<.41){spellField(t,2,1);fanLines(t,180,208,.84,true)}
+ }
+ if(cut&&a<.41){
   const gap=a>=0?155*ease(a/.41):134*(1-ease((t-20.6)/.4))
   for(const sign of [-1,1]){
    g.save();g.translate(180+sign*gap,208);g.scale(sign,1)
@@ -4215,7 +4233,7 @@ function baseLights(){
   return {t,hit,dark,red:dark||hit?0:.7,rainbow:hit?1:0,hue:t*151%360,strength:hit?1:0,film:false}
  }
  if(r?.route==='final'){
-  let dark=t>=20.6&&t<22.7,hit=r.hit&&t>=22.7
+  let dark=freezeCue(r)&&t>=20.6&&t<22.7,hit=r.hit&&t>=22.7
   const q=t<7.8?sat(magic.taps/8):t<15?magic.energy/720:t<20.6?(magic.finalAt>0?1:.5):0
   return {red:hit||dark?0:.22+q*.78,t,rainbow:hit?1:0,hue:clock*125%360,hit,strength:hit?1:0,film:false,dark}
  }
@@ -4976,7 +4994,7 @@ function overture(r){
  const u=(r.flair*43)%1
  if(r.kind>=3&&u<(r.hit?.26:.09))return 'next'
  if(r.kind>=2&&u<(r.hit?.46:.18))return 'parade'
- if(r.kind>=1&&u<(r.hit?.55:.23))return 'hush'
+ if(r.hit&&r.kind>=1&&u<.55)return 'hush'
  return u<(r.kind?.75:.055)?'skip':''
 }
 function bonusCue(r){return r.heat>0&&(r.flair??1)<(r.hit?.86:.57)}
@@ -5085,7 +5103,7 @@ function symbolKick(r,t,i,x,y){
 function dramaticPause(){
  if(!active||teaIntro())return false
  if(quietRush())return false
- if(verdict?.spin===active&&!verdict.open&&clock-verdict.released<.24)return true
+ if(active.hit&&verdict?.spin===active&&!verdict.open&&clock-verdict.released<.24)return true
  return !show.zone&&!active.fast&&overture(active)==='hush'&&remaining>active.seconds*240-174
 }
 function productionTick(r,n){
@@ -5114,7 +5132,7 @@ function productionLight(){
  return {red:0,rainbow:win?1:0,hue:win?clock*162:40,t,hit:win,film:false,dark:!impact&&!win,strength:win?1:impact?1-ease(u/.68):0,accent:true}
 }
 function releaseCurtain(){
- if(!active||verdict?.spin!==active||verdict.open||active.route==='final')return
+ if(!active?.hit||verdict?.spin!==active||verdict.open||active.route==='final')return
  const d=clock-verdict.released
  if(!(d>=0&&d<.39))return
  g.save();panel();g.clip()
