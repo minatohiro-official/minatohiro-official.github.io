@@ -4082,8 +4082,8 @@ function wish(t){
   silkSky(t,u*2.5)
   const a=130+Math.sin(u*3)*60
   flare(a,162,140,'#ffdb93')
+  portraitScene(resultPhoto,174,318+68*u+213*u**6,7*Math.sin(u*3))
   if(u<.4)trail(t,flightPos,'#ffbf62')
-  portraitScene(resultPhoto,174,318+68*u+213*u**6,7*Math.sin(u*3),.95*ease(u/.13))
   nightVeil(grad(54,275,'#5d397732','#fce4c600','#7c297765'),1)
   lensShade(.69)
   if(u>=.4)trail(t,flightPos,'#ffb641')
@@ -4117,18 +4117,17 @@ function leap(t){
  const x=166+19*ease(dt/1.12)+20*Math.sin(fly*3)*ease(fly/.66)
  const y=278+9*dip-lift+64*ease(fly/.54)+8*Math.sin(4.1*fly)*ease(fly/.32)-62*(1-land)-17*ease((t-15.32)/.99)
  const closed=(t>=11.41&&t<11.95)||(t>=12.33&&t<12.87)||(t>=13.54&&t<14.85)
- if(launch<0&&t<12.07)trail(t,flightPos,'#ffb44a')
- flare(x,y-65,108,'#f8c2cfab')
- g.save();g.translate(x,y-71)
- g.rotate(-.055+.07*Math.sin(4*dt)+.15*Math.sin(fly*4))
- nightPhoto(arts[closed?8:2],0,0,80,.5,.5);g.restore()
- if(launch<0&&t>=12.07)trail(t,flightPos,'#ffb44a')
+ if(launch<0)trail(t,flightPos,'#ffb44a')
  if(launch>=0){
   for(let k=0;k<2;k++)trail(t,h=>{
    const v=Math.max(0,h-13.81),a=v*5.07+k*Math.PI
    return [x+45*Math.cos(a),y-140+v*57+Math.sin(a)*16,2.1+Math.sin(a)]
   },k?'#fd6398':'#81d2ff',.47)
  }
+ flare(x,y-65,108,'#f8c2cfab')
+ g.save();g.translate(x,y-71)
+ g.rotate(-.055+.07*Math.sin(4*dt)+.15*Math.sin(fly*4))
+ nightPhoto(arts[closed?8:2],0,0,80,.5,.5);g.restore()
  g.restore()
  if(launch>=0){
   g.save();g.globalAlpha=windowFade(t,13.82,16.52,.5)
@@ -4171,17 +4170,6 @@ function starRun(t){
   }
  }
  g.restore()
- // Follow the jump down the spiral until the light carries past the camera.
- const pass=ease(u/2.74),theta=pass*5.78-1.29
- if(pass<1){
-  const h=62*(1-pass)+7,span=61*(1-pass)
-  const x=180+(cx-180)*pass+.72*span*Math.cos(theta),y=202+(cy-202)*pass+.53*span*Math.sin(theta)
-  g.save();g.translate(x,y);g.rotate(.29*Math.sin(theta))
-  g.globalAlpha=1-ease((pass-.76)/.24)
-  flare(0,0,h*.92,'#ffdd8a')
-  nightPhoto(arts[u<1.08?2:8],0,0,h,.5,.5)
-  g.restore()
- }
  // The single light blooms into an entire constellation.
  for(let j=0;j<3;j++){
   let d=1.4+j*.4
@@ -4189,6 +4177,18 @@ function starRun(t){
    let v=h-16.48,angle=v*3.1+j*2.094
    return [cx+Math.cos(angle)*(21+11*v),cy+Math.sin(angle)*(31+7*v),d+1.3]
   },['#ffd671','#ff89cc','#92e9ff'][j])
+ }
+ // Follow the jump down the spiral until the light carries past the camera.
+ const pass=ease(u/2.74),theta=pass*5.78-1.29
+ if(pass<1){
+  const h=62*(1-pass)+7,span=61*(1-pass)
+  const x=180+(cx-180)*pass+.72*span*Math.cos(theta),y=202+(cy-202)*pass+.53*span*Math.sin(theta)
+  g.save();g.translate(x,y);g.rotate(.29*Math.sin(theta))
+  const star=ease((pass-.76)/.24)
+  flare(0,0,h*.92,'#ffdd8a')
+  nightPhoto(arts[u<1.08?2:8],0,0,h*(1-star),.5,.5)
+  if(star>0)sparkle(0,0,star*6,'#fff3a6')
+  g.restore()
  }
  nightVeil('#fff6dd',1-ease(u/.33))
  nightVeil('#030211',ease((t-19.81)/.68))
@@ -4205,12 +4205,22 @@ function arena(t){
  for(let j=0;j<7;j++)concertLamp(45+45*j,106+16*Math.cos(j),95*Math.sin((j+1)*.91+t*2.1),30,['#ff98ca','#698aff','#ebc17d'][j%3])
  fireFlowers(t)
  g.globalCompositeOperation='source-over'
- g.save();g.globalAlpha*=ease((t-23.12)/.78)
+ // Light the stage first. An opaque display blocks every moving lamp,
+ // even during the short power-up, so the portrait never ghosts.
+ const power=ease((t-23.12)/.78)
+ g.save();g.globalAlpha*=power
  flare(180,178,96,'#ffbbda')
- // The stage screen sits behind the moving audience and spotlights.
+ // Illuminate the fixed screen before the camera pushes through the crowd.
  g.save();g.beginPath();g.roundRect(74,109,212,145,8);g.clip()
- nightPhoto(arts[0],180,182,219,.5,.5)
- nightVeil(grad(222,33,'#4e094500','#520e59'),.76)
+ if(t>22.35){
+  g.globalAlpha=t>=23.12?1:on
+  nightFill('#21112d')
+  if(power>0){
+   nightPhoto(arts[0],180,182,219,.5,.5)
+   nightVeil(grad(222,33,'#4e094500','#520e59'),.76)
+   nightVeil('#21112d',1-power)
+  }
+ }
  g.restore()
  g.beginPath();g.roundRect(74,109,212,145,8);g.strokeStyle='#ffce9d';g.lineWidth=1.5;g.stroke()
  for(const x of [73,287])for(let n=0;n<12;n++)dot(x,119+11*n,2,(n+(t*6|0))%3?'#b87ec2':'#fff3cb')
