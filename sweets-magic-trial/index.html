@@ -2081,7 +2081,7 @@ function pastryWing(){
   dot(x,y,1.45,'#ffdfb3');dot(x-.32,y-.37,.67,'#fffdf2')
  }
  if(flash){g.save();g.globalAlpha=flash;flare(85,407,60,'#fffdbc');g.restore()}
- // A tiered display of the four original dessert illustrations, fitted around +5.
+ // A tiered display of the four original dessert illustrations, fitted around the candy port.
  g.save()
  g.shadowColor='#7c214566';g.shadowBlur=4;g.shadowOffsetY=3
  toyAt(54,376,1,-.26,()=>picture(8,0,0,27,39))
@@ -2476,7 +2476,17 @@ function opening(x,y,w,txt,lit){
  if(lit)for(let k of [-1,1])bulb(x+k*(w/2-3),y,1.25,'#fffa71')
 }
 function supportPorts(){
- opening(71,413,24,'＋5',clock-otherAt<.5)
+ // The left prize port shares the wrapped candy motif with the start cup.
+ const age=clock-otherAt
+ const shine=age>=0&&age<.5?Math.sin(Math.PI*Math.sqrt(age/.5)):0
+ box(58,404.5,26,17,8.5,gold(404.5,17))
+ box(59.25,405.75,23.5,14.5,7.25,shine?'#c51855':'#762442')
+ if(shine)flare(71,413,19,'#ffe58ae6')
+ toyAt(71,413,.82+.1*shine,-.10,()=>bonbon())
+ if(shine){
+  sparkle(78,408,4.6*shine,'#ffffed')
+  sparkle(64,417,3.5*shine,'#fff7ac')
+ }
  opening(302,353,41,pendingV?'V IN':'GO',!!pendingV||!!rush)
  opening(305,379,37,upperRound()?'＋10':'上入賞',!!upperRound())
 }
@@ -6624,11 +6634,6 @@ function rightUnit(){
  let plate='M326 98 Q338 109 338 134 L338 422 L328 442 L282 440 L279 391 L262 331 L270 307 L270 176 L292 152 L308 120 Z'
  shell(plate,grad(90,340,'#ffddc171','#f1a0b348','#fffeea47','#ffbed747','#ff836857'),'#a975565e',1.2)
  shell('M320 106 L329 117 L329 414 L319 424 L319 130 Z','#fffdf270')
- for(let i=0;i<12;i++){
-  let y=123+i*25
-  shell('M332 '+y+'l6 5v16l-6 -5Z',grad(y,22,'#fff6da','#efb658','#ac493d','#ffedbc'),'#a4754b',.55)
-  line(334,y+4,336,y+6,1,white)
- }
  for(let [p,w] of [[wall,5],[rail,5.4]]){
   shell(p,null,'#925f3e',w);shell(p,null,chrome,w-1.4);shell(p,null,'#ffffef',.9)
  }
