@@ -133,7 +133,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
 @media(max-height:612px),(max-width:335px){.meterRow,.binary{min-height:46px}#playOptions.tuning{padding:9px 8px}.meterRow button{width:31px}.meterRow strong{font-size:12px;min-width:38px}.smallNote{font-size:11px}}
 #styles{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:7px 0}
  #styles button{background:#fff7f0;color:#7b2e4a;border:1px solid #e8ada6;font-size:12px;padding:4px 1px;min-height:38px;border-radius:10px}
- #styles button:last-child{grid-column:span 2}
+
  #styles button[aria-pressed=true]{background:linear-gradient(#c73666,#8d1647);border-color:#a91d48;color:white;box-shadow:inset 0 0 0 1.5px #ffdf91}
  #styleInfo{font-size:12px;line-height:1.5;text-align:center;margin-bottom:4px}
  </style>
@@ -162,13 +162,13 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
    <p id="foreHint"></p>
   </div>
   <div id="switches"></div>
-  <p class="smallNote">先読みと先バレは次の入賞から反映。<br>大当たり確率は変わりません。</p>
+  <p class="smallNote">通常時の先バレとRUSH先バレは別設定です。<br>大当たり確率は変わりません。</p>
  </div>
  <div class="resetRow"><button id="resetTune">標準に戻す</button><span id="tuneStatus" role="status">自動保存</span></div>
 </section>
 <div id="choices">
 <button class="pick" data-play="normal"><strong>通常プレイ</strong><small>右下のハンドルをタップで連射開始。<br>「停止」で止めて「連射」で再開。<br>大当たりやRUSH中は上の「右打ち」をタップ。<br>持ち玉が0発になると1,000発を自動補充。</small></button>
-<button class="pick" data-play="demo"><strong>演出体験</strong><small>先読み・リーチ・右打ち・記念ライブを再生。</small></button>
+<button class="pick" data-play="demo"><strong>演出体験</strong><small>「ライブ」でRUSHカスタムを体験できます。</small></button>
 </div>
 <div id="confirm" hidden><p id="confirmMessage"></p><button id="leave"></button></div>
 <button id="cancel">閉じる</button>
@@ -1071,6 +1071,7 @@ function enterMode(next){
   prepareMusic('shii')
  }
  duelTicket=null;enteredAt=clock;mode=next;rush=turns[next];go=0;reserve.length=0;retired=null;hotGrade=0
+ show.bell=-99;pickDrag=null
  if(!rush){returnAt=clock;if(next==='normal'&&report)show.encore=5}
 }
 function startBonus(result){
@@ -1084,6 +1085,10 @@ function startBonus(result){
  if(a.next==='lt'&&mode!=='lt')prepareMusic('shii')
  hits++;since=0;pendingV=null;rush=0;go=0;reserve.length=0
  bonus={shown:500,promptAt:-1,revealAt:-1,shiiSpecial,digit:+result.digits[0],award:a,round:1,max:a.rounds,set:1,paid:0,ticks:6000,earned:0}
+ show.bell=-99;pickDrag=null
+ bonus.answer=show.clue?.spin===result?show.clue.id:0
+ show.clue=null
+ if(normalPlay||example===15&&hits===1)bonus.picker={index:modeOrder.indexOf(tune.style),at:-10}
  firstAward(result)
 }
 function upperRound(){return bonus&&bonus.max===4&&bonus.round===1}
@@ -1162,7 +1167,7 @@ function acceptPocket(r,b){
   if(mode==='final'){
    if(go<3){go++;if(go===3)duelTicket=previous?.challenge??drawResult(1,randomDraw,'final');playClip('pocket',.47)}
   }else if(rush>0&&!report&&!bonus&&!pendingV&&(mode==='rush'||mode==='lt')&&reserve.length<4){
-   reserve.push(drawResult(reserve.length+1,randomDraw,mode));playClip('pocket',.21)
+   rushEntry(drawResult(reserve.length+1,randomDraw,mode))
   }
  }
 }
@@ -1203,9 +1208,10 @@ try{
  const raw=JSON.parse(localStorage.getItem(settingsKey)||'{}')
  for(const k in tune){
   const v=raw[k]
-  if(typeof tune[k]==='boolean'?typeof v==='boolean':Number.isInteger(v)&&v>=(k==='light'?1:0)&&v<=(k==='forecast'?3:k==='style'?4:5))tune[k]=v
+  if(typeof tune[k]==='boolean'?typeof v==='boolean':Number.isInteger(v)&&v>=(k==='light'?1:0)&&v<=(k==='forecast'?3:k==='style'?6:5))tune[k]=v
  }
 }catch{persisted=false}
+if(tune.style===4)tune.style=0 // old challenge remains playable in the demo
 const channelScale=[0,.25,.5,.75,1,1.2]
 let mixBus=null,channels={}
 function audioLane(k){
@@ -1310,6 +1316,7 @@ function playClip(name,gain=1,delay=0,limit=0,echo=false){
  demoSources.add(src);src.onended=()=>{demoSources.delete(src);src.disconnect();v.disconnect()}
 }
 function quietBoard(){
+ if(quietRush())return 1
  if(active?.route==='final')return remaining<1056?0:.21
  if(bonus)return bonus.round===1&&bonus.ticks>4200?.35:.88
  if(!active||!active.kind)return 1
@@ -1341,6 +1348,7 @@ function fxSound(){
   return
  }
  const ticks=r.seconds*240-remaining
+ if(quietRush()&&remaining>132)return
  const early=!r.fast&&r.kind>=3&&r.kind<5
 
  if(ticks===Math.round((r.fast?r.seconds*.24:r.seconds===3?.95:2.1)*240)&&r.kind!==5)playClip('stop',early?.14:.35)
@@ -1500,11 +1508,11 @@ function talk(){
    say('right',wait+rightCue,true)
   }else{
    say('right',wait+.03,true)
-   say(previous.kind===5?'16':previous.fast?'R8':previous.kind===4?'R4':bonus.digit%2?'13':'14',wait+1.46,true)
+   say(previous.kind===5?'16':previous.fast?(previous===show.ticket&&show.fired?'R9':'R8'):previous.kind===4?'R4':bonus.digit%2?'13':'14',wait+1.46,true)
   }
  }
  if(priorBonus&&!bonus){
-  if(mode!=='final')say(firstLT()?'R7':previous.mode==='normal'||previous.mode==='final'?'R6':'R16',.12)
+  if(mode!=='final'&&example!==15)say(firstLT()?'R7':previous.mode==='normal'||previous.mode==='final'?'R6':'R16',.12)
  }
  if(bonus&&!showingLT()&&bonus.round!==priorRound&&bonus.round===4)say(bonus.set%2?'R22':'R9')
  if(bonus&&bonus.set>1&&bonus.round===1&&priorRound===4)say(bonus.set%2?'12':'R16',.26)
@@ -1516,6 +1524,7 @@ function talk(){
  const r=active,ticks=r.seconds*240-remaining
  if(r.route==='final')return
  if(r.fast){
+  if([2,3,5,6].includes(show.style))return
   if(ticks===1&&(!r.hit||r.seconds>=5)){
    if(rush===1)say('R14')
    else if(rush===3)say('R13')
@@ -1653,7 +1662,7 @@ function scoreCue(){
   const level=talk?.16:t>20.6&&t<22.7?.12:clock-pushedAt<.17?.195:t<15.6?.305:.355
   return ['challenge','challenge',cueIn+clock-enteredAt,level,enteredAt]
  }
- if(r?.kind===5){
+ if(r?.kind===5&&!(inShow()&&[2,3,5].includes(show.style))){
   const p=t-(r.fast?rightAt(r)-.22:4.5)
   if(p>=0)return ['live','bells',.92367347+(r.fast?21.9:0)+p,r.fast?.34:p<20.5?(talk?.25:.63):(talk?.16:p>29?.23:.405),r]
  }
@@ -1662,7 +1671,7 @@ function scoreCue(){
   return sceneSong('rush',gain)||['rush','fantasy',.50+clock-report.owner,gain,report.owner]
  }
  if(mode==='rush'||mode==='lt'){
-  const gain=talk?.25:r?.kind?.335:.40
+  const gain=talk?.25:r?.kind&&!quietRush()?.335:.40
   return sceneSong('rush',gain)||['rush','fantasy',.50+clock-enteredAt,gain,enteredAt]
  }
  if(pendingV)return null
@@ -2003,7 +2012,7 @@ function surround(){
  label('収支',276,69,10,cream);label((balance()>0?'+':'')+balance(),320,69,Math.abs(balance())>=100000?10:13,white)
  let lit=bonus||active&&active.kind&&(active.kind>=3||active.seconds-remaining/240>=rightAt(active))||preUntil>clock
  let filmTime=active?.kind===5?active.seconds-remaining/240:-1
- if(lit&&!blackout(active)&&!bonus&&filmTime<0&&!(active?.kind>=3&&!active.fast&&active.seconds-remaining/240<5.5))for(let j=0;j<17;j++)for(let x of [14,346]){
+ if(!(inShow()&&[2,3,5].includes(show.style))&&lit&&!blackout(active)&&!bonus&&filmTime<0&&!(active?.kind>=3&&!active.fast&&active.seconds-remaining/240<5.5))for(let j=0;j<17;j++)for(let x of [14,346]){
   let chase=active&&active.kind>=3&&active.kind<5&&active.seconds-remaining/240<3.3||readyPush()||clock-pushedAt<.75||dropTime(active)>=0&&dropTime(active)<1.6
   let shine=chase&&(j+Math.floor(clock*24))%8<3
   bulb(x,111+j*26,shine?3.6:2.6,shine?'#fffbb0':filmTime>=0?'hsl('+((filmTime*87+j*9)%360)+' 94% 67%)':bonus?'hsl('+((clock*95+j*18)%360)+' 95% 65%)':'#ff5289')
@@ -2260,6 +2269,19 @@ function lowerDisplay(){
  if(!rightPlay()){drawSweets();if(teaRoute(active))teaCue(teaIntro()?Math.min(12.5,teaTick/240):active.chain>1?Math.max(2,active.seconds-remaining/240):active.seconds-remaining/240);return}
  if(showingLT()){plaque('右打ち ▶　払出 '+bonus.earned+' 玉',329,148,11);return}
  if(bonus){
+  if(bonus.answer&&clock-winningAt<3.4){
+   placard('正解　'+clueNames[bonus.answer],180,267,185,'#730d42',11.5)
+  }
+  if(pickerReady()){
+   const p=bonus.picker
+   if(!p.closed){
+    plaque('右打ち ▶  '+bonus.earned+' 玉   '+bonus.round+' / '+bonus.max+' R',329,159,11.5)
+   }else{
+    const fresh=clock-p.at<1.75
+    placard(fresh?showNames[tune.style]+' に決定！':'右打ち ▶　モード変更',180,329,160,fresh?'#bf1544':'#591538',11.4)
+   }
+   return
+  }
   const showPaid=!!bonus.mark||awardPrompt()||clock-bonus.revealAt<2.3||subtitleOn()&&clock-winningAt<(previous?.kind===5?7.44:6.6)
   plaque(showPaid?'右打ち ▶  '+bonus.earned+' 玉  '+bonus.round+' / '+bonus.max+' R':'右打ち  ▶▶',329,showPaid?151:116,showPaid?11:13)
   return
@@ -2272,7 +2294,7 @@ function lowerDisplay(){
  for(let i=0;i<4;i++){
   const x=175+17*i
   dot(x,329,7.9,'#f5b37c');dot(x,329,7,'#471126')
-  if(i<reserve.length){g.save();g.translate(x,329);g.scale(.57,.57);previewCandy(forecastEnabled(reserve[i].hint)?reserve[i].hint:0);g.restore()}
+  if(i<reserve.length){g.save();g.translate(x,329);g.scale(.57,.57);previewCandy(rushHint(reserve[i]));g.restore()}
   else heart(x,329,3,'#974466')
  }
 }
@@ -2343,6 +2365,7 @@ function controls(){
 let sound,called
 function rightAt(r){return r.fast?r.seconds*.44:r.seconds===3?1.65:3.4}
 function cue(){
+ if(quietRush()||inShow()&&[2,3].includes(show.style))return
  if(active?.route==="final")return
  if(!active||called===active||active.kind===0||active.seconds-remaining/240<rightAt(active))return
  called=active
@@ -2417,7 +2440,7 @@ function verdictOpen(){
 }
 function armVerdict(){
  const r=active
- if(!r||r.kind<3||r.kind>4||verdict?.spin===r||inShow()&&(show.style===2||show.style===3))return
+ if(!r||r.kind<3||r.kind>4||verdict?.spin===r||inShow()&&[2,3,5,6].includes(show.style))return
  const duel=r.route==='final'
  const at=duel?22.37:teaRoute(r)?24.65:r.seconds-1.18
  if(remaining!==Math.round((r.seconds-at)*240))return
@@ -2478,6 +2501,7 @@ function pushWindow(){
 function readyPush(){
  if(complete||demoTime<0)return 0
  if(awardPrompt())return 8
+ if(picking())return 10
  if(challengeTap())return 9
  if(teaIntro()){
   const n=teaTick%1200
@@ -2579,6 +2603,7 @@ function candyFlightFX(){
  }
 }
 function visibleHeat(r,t,p){
+ if(quietRush())return 0
  if(!r||!p.reach||r.route==='final'||r.kind===5||blackout(r))return 0
  return isSevenReach(r)||p.tier===4||(!r.fast&&previewColor(wrapping[0])>=5)?2:
   p.tier>=3||(!r.fast&&previewColor(wrapping[0])>=4)?1:0
@@ -2616,6 +2641,7 @@ function heatFX(r,t,p,layout){
 }
 function lightState(){
  const s=baseLights()
+ if(rushLamp()||quietRush()||inShow()&&show.style===3)return s
  if(!active||bonus||s.dark||s.rainbow||s.hit||s.film||blackout(active)||clock-bellAt<3.85)return s
  const a=clock-pushedAt
  const item=wrapping.find(el=>revealAge(el)<1.06)
@@ -2707,6 +2733,7 @@ function buttonFeedback(){
 
 function pushNow(pointer){
  const w=readyPush()
+ if(w===10){pickConfirm();return}
  if(w===8){enableSound();showExtra(true);draw();return}
  if(w===9){rushTap();draw();return}
  if(verdictOpen()&&w){releaseVerdict(true);draw();return}
@@ -3353,6 +3380,7 @@ function pushGem(x,y,scale,on,down,progress){
  g.restore()
 }
 function pushProgress(w){
+ if(w===10)return 1
  if(w===8)return sat(1-(clock-bonus.promptAt)/4)
  if(w===9)return 1-show.taps/6
  if(verdictOpen())return sat(1-(clock-verdict.at)/verdict.limit)
@@ -3444,7 +3472,7 @@ function forwardSymbol(r,t,i,ns,start){
  }
  // Each side settles before the special full rotation. At the cut the sides
  // resume in sync with the centre.
- if(r.kind===5){
+ if(r.kind===5&&!(inShow()&&[2,3].includes(show.style))){
   const join=liveStart(r),lock=i===1?join:stop
   const target=distance(ns[0],(i===1?right:lock)*8.4)
   const base=start+target
@@ -3784,6 +3812,7 @@ function toyAt(x,y,scale,angle,paint){
 // All cuts use the spin clock. The three positions come only from forwardSymbol.
 // Behind the glass, between the candy cup and the out chute.
 function baseLights(){
+ if(rushLamp())return {red:1,t:clock-show.bell,rainbow:0,hue:0,hit:false,strength:0,film:false,dark:false}
  if((report?.winner||clock-rainbowAt<1.7)&&!bonus&&!blackout(active))return {red:0,t:clock-rainbowAt,rainbow:1,hue:clock*176%360,hit:false,strength:.93,film:false,dark:false}
  const arrival=clock-bellAt
  if(arrival>=0&&arrival<3.85&&mode==='normal'&&!bonus&&!blackout(active)){
@@ -3799,7 +3828,7 @@ function baseLights(){
   return {t,dark,hit:t>=9.4||t>=4.8&&t<5.2,red:t<4.8?1:0,rainbow:t>=4.8?strength:0,hue:t*164%360,strength,film:false}
  }
  const r=active,t=r?r.seconds-remaining/240:0
- const film=r?.kind===5,bonusAge=bonus?(6000-bonus.ticks)/240:0
+ const film=r?.kind===5&&!(inShow()&&[2,3,5].includes(show.style)),bonusAge=bonus?(6000-bonus.ticks)/240:0
  if(teaRoute(r)&&t>24.82){
   const hit=r.route==='teaWin'||(r.hit&&t>=28.55),dark=!hit&&t>25.35&&(t<26.5||!r.hit)
   return {t,hit,dark,red:dark||hit?0:.7,rainbow:hit?1:0,hue:t*151%360,strength:hit?1:0,film:false}
@@ -3869,7 +3898,7 @@ function ruby(){
 function marquee(){
  let {red,t,rainbow,hue,hit,strength,film,dark,accent}=lightState()
  if(dark)return
- const hot=red?red*(clock-bellAt<3.85?.87:ease((t-1.26)/1.8)*.65):strength
+ const hot=red?red*(rushLamp()||clock-bellAt<3.85?.87:ease((t-1.26)/1.8)*.65):strength
  if(hot<.01)return
  const paint=(k,l=56)=>red?'hsl(349 100% '+l+'%)':'hsl('+((hue+(accent?Math.sin(k*.6)*6:k*8))%360)+' 100% '+l+'%)'
  g.save();g.globalAlpha=hot
@@ -4539,13 +4568,130 @@ function parfaitQuest(r,t){
 // A chain extends the presentation of one frozen spin, never the draw.
 let teaChoice=3,teaTick=0,chainPressed=-1,chainWait=0
 // Visual choices are sampled once with the ticket. Input and rendering never edit a ticket.
-const showNames=['スイーツパーティー','しぃちゃんライブ','キャンディーフラッシュ','どきどきマジック','スイーツチャレンジ']
-const showDetails=['マカロンの色と飛び出すお菓子に注目','選曲した曲に合わせて客席が光る','キャンディーが虹色に光れば大当り','台のどこかに小さな変化が…','連打でハートを集め、最後に一押し']
+const showNames=['ノーマル','スイートライブ','しぃちゃん告知','違和感','スイーツチャレンジ','サイレント','先バレ']
+const showDetails=['保留の色とお菓子の予告に注目！','選んだ曲でペンライトが踊る！','しぃちゃんの声と光で大当たり！','いつもと違うところを探して！','連打でハートを集め、最後に一押し','予告なし。突然の図柄揃い！','入賞音と赤いランプで大当たり！']
 const scenes=['しぃの部屋','スイーツカフェ','お菓子の国','星空ステージ','魔法のキッチン','クリスマス','アンコール']
 const zones=['','SWEETS ZONE','MAGIC ZONE','しぃちゃん ZONE']
 const show={}
+// RUSH presentation reads immutable tickets. Only accepted GO entries can ring.
+const modeOrder=[0,5,6,2,3,1]
+const clueNames=['','左下に虹のハート','ハンドルに虹の星','左のパネルにサンタしぃ','一瞬だけBGMが消えた','確定音とロゴの輝き','ステージに王冠','PUSHが金色に光った','右下に小さなハート']
+const rushSignals=new WeakSet()
+function currentStyle(){return !normalPlay&&example>=8&&example<=12?example-8:tune.style}
+function quietRush(){return inShow()&&show.style===5}
+function rushEntry(r){
+ const inRange=reserve.length+(active?1:0)<rush
+ const ring=currentStyle()===6&&inRange&&r.hit&&!active?.hit&&!reserve.some(t=>t.hit)
+ reserve.push(r)
+ if(!ring){playClip('pocket',.21);return}
+ rushSignals.add(r);show.bell=clock;playClip('early',.49)
+}
+function rushLamp(){
+ return (mode==='rush'||mode==='lt')&&!bonus&&!report&&!pendingV&&clock-show.bell<2.7
+}
+function rushHint(r){
+ if(rushSignals.has(r))return 4
+ return [0,1,4].includes(currentStyle())&&forecastEnabled(r.hint)?r.hint:0
+}
+function liveLevel(time){
+ const src=songTrack?.part==='rush'&&songTrack.src,b=src?.buffer
+ if(!b)return .46+.34*Math.sin(time*6)
+ if(src.loop&&src.loopEnd>src.loopStart&&time>=src.loopEnd)
+  time=src.loopStart+(time-src.loopStart)%(src.loopEnd-src.loopStart)
+ const samples=b.getChannelData(0),start=Math.floor(time*b.sampleRate)
+ let sum=0
+ for(let j=0;j<128;j++){const s=samples[start-j*12]||0;sum+=s*s}
+ return sat(Math.sqrt(sum/128)*3.6)
+}
+function pickerReady(){
+ return !!bonus?.picker&&demoTime>=0&&!complete&&!showingLT()&&!awardPrompt()&&!bonus.mark&&
+  clock-bonus.revealAt>=2.3&&clock-winningAt>=(previous?.kind===5?7.44:6.6)
+}
+function picking(){return pickerReady()&&!bonus.picker.closed}
+function pickStep(n){
+ if(!picking())return
+ const p=bonus.picker
+ p.index=(p.index+n+modeOrder.length)%modeOrder.length;p.dir=Math.sign(n);p.at=clock
+ playClip('select',.34);draw()
+}
+function pickConfirm(){
+ if(!picking())return
+ enableSound()
+ const p=bonus.picker
+ p.closed=true;p.at=pushedAt=clock
+ setTune('style',modeOrder[p.index]);playClip('press2',.42);playClip('glint',.44,.12)
+ draw()
+}
+let pickDrag=null
+function pickerDown(e,x,y){
+ if(!pickerReady())return false
+ if(!sound&&volume)enableSound()
+ const v=(y-321)/.965+295.5
+ if(x<54||x>306)return false
+ if(!picking()){
+  if(v<310||v>347||x<85||x>275)return false
+  bonus.picker={index:modeOrder.indexOf(tune.style),at:-5}
+  playClip('select',.32);draw();return true
+ }
+ if(v<90||v>281)return false
+ e.preventDefault()
+ if(!pickDrag){
+  pickDrag={id:e.pointerId,owner:bonus.picker,y:v}
+  if(cv.hasPointerCapture(e.pointerId)===false&&e.isTrusted)cv.setPointerCapture(e.pointerId)
+ }
+ return true
+}
+cv.addEventListener('pointercancel',e=>{if(pickDrag?.id===e.pointerId)pickDrag=null})
+cv.addEventListener('pointerup',e=>{
+ if(pickDrag?.id!==e.pointerId)return
+ const d=pickDrag;pickDrag=null
+ if(!picking()||bonus.picker!==d.owner||options.open)return
+ const rect=cv.getBoundingClientRect(),dy=((e.clientY-rect.top)*644/rect.height-321)/.965+295.5-d.y
+ if(Math.abs(dy)>14)pickStep(dy<0?1:-1)
+ else if(d.y>=120&&d.y<164)pickStep(-1)
+ else if(d.y>=201&&d.y<240)pickStep(1)
+ else if(d.y>=164&&d.y<201||d.y>=258)pickConfirm()
+})
+function customPanel(){
+ const p=bonus.picker,i=p.index,u=clock-p.at
+ const slide=(p.dir||0)*12*(1-ease(u/.16))
+ g.save();panel();g.clip()
+ box(30,54,300,327,0,'#e985a6')
+ portraitScene(resultPhoto,162,409+4*Math.cos(clock*1.8),61)
+ const shade=g.createLinearGradient(59,0,301,0)
+ shade.addColorStop(0,'#54052dec');shade.addColorStop(.52,'#94043568');shade.addColorStop(.76,'#fa869300');shade.addColorStop(1,'#e9316030')
+ box(30,54,300,327,0,shade)
+ box(30,209,300,161,0,grad(209,161,'#71002400','#840030ce','#4f0a31','#450831'))
+ for(let j=0;j<6;j++)sparkle(235+(j%3)*24,124+j*20,2.6+1.7*Math.cos(4*clock+j),'#fff8c2')
+ box(94,92,150,29,14,gold(92,29))
+ box(96,94,146,25,13,grad(94,25,'#be2857','#66052c','#951340'))
+ label('SWEETS RUSH  カスタム',169,106,11.6,'#fff5c7')
+ for(const d of [-1,1,0]){
+  const j=(i+d+6)%6,id=modeOrder[j],hot=d===0
+  const y=182+d*37+slide,x=hot?144:146,w=hot?156:134,h=hot?39:29
+  g.save();g.translate(x,y)
+  if(hot){g.shadowColor='#ffcf44';g.shadowBlur=17}
+  box(-w/2,-h/2,w,h,h/2,gold(-h/2,h))
+  g.shadowBlur=0
+  box(-w/2+1.9,-h/2+1.9,w-3.8,h-3.8,h/2-2,hot?grad(-18,36,'#ff809c','#d30844','#880024','#f53d5f'):grad(-14,28,'#812049','#3a0b27','#652144'))
+  if(hot){
+   line(-55,-15,53,-15,.8,'#ffedd2')
+   heart(-63,0,5,'#fff49b');heart(63,0,5,'#fff49b')
+   sparkle(51,-16,5+2*Math.cos(6*clock))
+  }else label(d<0?'▲':'▼',-52,0,10,'#ffcf78')
+  label(showNames[id],hot?0:5,0,hot?16:12.3,hot?'#fffbea':'#ffeaec')
+  g.restore()
+ }
+ box(226,206,52,24,12,'#620733d9')
+ label((i+1)+' / 6',252,218,12,'#fff6b6')
+ label(showDetails[modeOrder[i]],180,247,11.4,'#fffde9')
+ placard('上下で選択　PUSHで決定',180,270,165,'#5c0731',11.8)
+ g.restore()
+}
+
 function resetShow(){
  Object.assign(show,{style:0,taps:0,last:-20,encore:0,room:0,change:-90,zone:0,zoneAt:-99,owner:null,mark:null,ticket:null,toast:null})
+ show.bell=-99;show.clue=null;pickDrag=null
 }
 resetShow()
 function stageCues(hit,kind,fast,duel,rng){
@@ -4558,7 +4704,8 @@ function stageCues(hit,kind,fast,duel,rng){
 }
 function inShow(){return !!active&&active.fast&&active.route!=='final'}
 function openShow(r){
- show.style=!normalPlay&&example>=8&&example<=12?example-8:tune.style;show.taps=0;show.last=-20;show.ticket=r;show.fired=false
+ show.style=currentStyle();show.taps=0;show.last=-20;show.ticket=r;show.fired=false
+ show.anomaly=r.fast&&show.style===3?oddIndex(r):0
  if(r.fast){show.zone=0;show.owner=null;return}
  const room=show.encore>0?6:r.place||Math.floor(total/12)%3
  if(room!==show.room){show.room=room;show.change=clock}
@@ -4573,9 +4720,15 @@ function updateZone(){
  show.owner=item;show.zone=item?.spin.zone||0
  if(show.zone){show.zoneAt=clock;prepareChallenge();playClip('glint',.42);if(show.zone===3)say('R2',.18)}
 }
+function oddIndex(r){
+ const id=1+Math.floor((r.flair||0)*8)
+ if(id===4&&(!volume||!tune.music||!songTrack)||id===5&&(!volume||!tune.fx||!tune.chime))return 1
+ return id
+}
 function oddCue(id){
- if(!active?.hit||active.kind===5||active.route==='final'||!active.kind||teaIntro()||demoTime<0||clock-turnAt<.78||remaining<132)return false
- return (inShow()&&show.style===3?1+Math.floor((active.flair||0)*8):active.secret)===id
+ if(quietRush()||inShow()&&[2,6].includes(show.style))return false
+ if(!active?.hit||active.kind===5&&!(inShow()&&show.style===3)||active.route==='final'||!active.kind||teaIntro()||demoTime<0||clock-turnAt<.78||remaining<132)return false
+ return (inShow()&&show.style===3?show.anomaly:active.secret)===id
 }
 function challengeTap(){
  return inShow()&&show.style===4&&active.kind>=3&&active.kind<5&&show.taps<6&&
@@ -4593,12 +4746,17 @@ function showTick(){
  const r=active,n=r.seconds*240-remaining
  if(n===190&&oddCue(5)){confirmChime(r);show.last=clock}
  if(!inShow())return
+ if(show.style===3&&n===190&&r.hit){
+  const id=show.anomaly
+  if(id&&oddCue(id))show.clue={spin:r,id}
+ }
  if(n===Math.round(240*rightAt(r))){
   if(show.style===4&&r.kind>=3&&r.kind<5)playClip('ask',.42)
   if(show.style===1&&r.kind)playClip('build',.28,0,1.25)
  }
- if(show.style===2&&r.hit&&r.kind!==5&&!show.fired&&remaining<=Math.round(240*(r.seconds*(.2+.34*r.flair)))){
+ if(show.style===2&&r.hit&&!show.fired&&remaining<=Math.round(240*(r.seconds*(.2+.34*r.flair)))){
   show.fired=true;rainbowAt=clock;confirmChime(r);playClip('glint',.62,.14)
+  say('R8',.04,true)
  }
 }
 function firstAward(result){
@@ -4787,13 +4945,30 @@ function shiiShot(im,age,scene,tone,amount=1){
 }
 function rushLCD(r,t,p,ns){
  const lt=mode==='lt',v=clock-enteredAt,style=show.style,a=t-rightAt(r),sp=p.reach&&r.kind>=3
- const name=['パーティー','しぃ LIVE','キャンディー','どきどき','チャレンジ'][style]
+ const name=showNames[style]
  const beat=songTrack?.part==='rush'?songTrack.offset+Math.max(0,sound.currentTime-songTrack.begin):v
  concertStage(style===1?beat:v,lt)
+ if(style===5){
+  nightVeil('#1d0d36',.38)
+  placard('サイレント　残り '+rush,180,109,147,'#39224c',12)
+  // Keep the same stop values; hide the match until the last fraction of a second.
+  const layout={scale:1.24,gap:72,y:206,height:131,open:0,z:0,stretch:1}
+  const plain={...r,kind:0},end=r.seconds-.55
+  for(let i=0;i<3;i++){
+   const stop=[end-.34,end,end-.17][i],factor=[.24,1,.44][i]
+   const q={...plain,seconds:i===1?r.seconds:stop/factor}
+   const pos=p.end?ns[i]:forwardSymbol(q,t,i,ns,Number((previous?.digits||'1-2-3')[i*2]))
+   const j=Math.round(pos)
+   drawOne(q,t,i,(j-1)%9+1,(pos-j)*94,layout)
+  }
+  if(p.end&&r.hit)eventLayer(r,t,p)
+  return
+ }
  if(style===1){
+  const pulse=liveLevel(beat);rim(beat,lt?'#ffcf77':'#ff8fcc',.22+.7*pulse)
   for(let i=0;i<14;i++){
    const x=69+17*i,y=295+Math.sin(i)*4
-   penlight(x,y,18+7*Math.sin(beat*6+i/4),.42*Math.sin(beat*5.1+i*.27),lt?'#ffe45d':'#ff8ac9')
+   penlight(x,y,13+20*pulse+5*Math.sin(beat*6+i/4),.42*Math.sin(beat*5.1+i*.27),lt?'#ffe45d':'#ff8ac9')
   }
  }
  if(style===3)nightVeil('#100729',.38)
@@ -4805,14 +4980,16 @@ function rushLCD(r,t,p,ns){
  }
  const tone=lt?'#8b2755':'#065778'
  
- const band=(sp||style===2&&show.fired&&!p.end)&&style!==3
+ const band=(sp&&[0,1,4,6].includes(style)||style===2&&show.fired)&&!p.end
  let title=lt?'SWEETS LIVE':'SWEETS RUSH'
  if(rush<=3)title=rush===1?'LAST CHANCE':'あと '+rush+' 回'
- if(p.reach&&!sp)title='リーチ！'
+ if(p.reach&&!sp&&style===0)title='リーチ！'
  if(!p.end&&!band&&!(style===2&&show.fired)){
-  placard(title,180,106,137,tone,12.6)
-  if(!p.reach)label(name+'　残り '+rush,180,128,10.8,'#fff')
+  placard(title,174,106,137,tone,12.6)
+  if(!(style===6&&rushLamp())&&(!p.reach||style!==0))label(name+'　残り '+rush,180,128,10.8,'#fff')
  }
+ if(rushLamp()&&!p.end&&!band&&style===6)placard('先バレ！',180,129,109,'#ba0832',12)
+ if(style===0&&rush<=3&&!p.reach&&!p.end){for(let k=0;k<3;k++)heart(165+k*15,282,5,k<rush?'#ff4676':'#783252')}
  if(band){
   const col=r.heat===2?'#b46006':r.heat?'#bf1837':tone
   if(style===0){
@@ -4825,12 +5002,15 @@ function rushLCD(r,t,p,ns){
     if(age>.35&&age<.94)ripple(x,y,age-.35,27)
    }
   }else if(style===1){
-   shiiShot(arts[0],a,'live','#ffc868',ease(a/.21))
-   for(let j=0;j<10;j++)dot(110+j*15.5,202,4,j<10*sat(a/(r.seconds*.56-1.2))?'#ffe685':'#5a286a')
+   portraitScene(arts[0],156,398+19*ease(a/1.5),5*Math.sin(beat*2))
+   for(let j=0;j<10;j++)dot(110+j*15.5,206,3.6,j<10*sat(a/(r.seconds*.56-1.2))?'#ffe685':'#5a286a')
    placard('しぃちゃん LIVE',180,104,122,col)
   }else if(style===2){
-   placard('キャンディーフラッシュ',180,112,159,col)
-   g.save();g.translate(180,164);g.scale(1.55,1.55);bonbon(.25+.15*Math.sin(7*t));g.restore()
+   portraitScene(resultPhoto,145,321+27*ease((clock-rainbowAt)/.7))
+  }else if(style===6){
+   const lit=rushSignals.has(r)
+   placard(lit?'先バレ！':'SWEETS RUSH',180,107,148,lit?'#b00029':tone,14)
+   g.save();g.translate(180,164);g.scale(1.9,1.9);bonbon(lit?.9:.16);if(lit)heart(0,0,6,'#ff0639');g.restore()
   }else{
    placard(show.taps===6?'チャージ完了！':'ハートを集めて！',180,108,138,col)
    for(let j=0;j<6;j++)heart(120+j*24,138,8,j<show.taps?'#ffdc64':'#7a335a')
@@ -4849,11 +5029,11 @@ function rushLCD(r,t,p,ns){
  if(style===2&&show.fired&&!p.end){
   const u=clock-rainbowAt
   nightVeil('#fff4c7',.52*(1-ease(u/.22)))
-  rim(clock,foil(clock),1);flare(180,164,74,'#fff778b3')
+  rim(clock,foil(clock),1)
   if(u<1)jewelBurst(180,164,u,118,'#fbe75e',34)
-  g.save();g.translate(180,165);g.scale(2.5,2.5);bonbon(.9)
-  dot(0,0,7.2,foil(clock));heart(0,-.3,4.7,'#fff9ec');g.restore()
-  prismTitle('大当り！',180,187,24)
+
+
+  prismTitle('大当り！',180,196,23)
  }
  if(p.end&&r.hit)eventLayer(r,t,p)
 }
@@ -5381,6 +5561,7 @@ function lcd(){
  if(teaIntro()){teaChainLCD();zoneOverlay();return}
  if(showingLT()){ltShow(clock-winningAt);return}
  if(bonus&&awardLCD())return
+ if(picking()){customPanel();return}
  if(bonus){
   const age=clock-winningAt
   const lead=previous?.kind===5?.84:0
@@ -5401,7 +5582,7 @@ function lcd(){
  let r=active||previous||{digits:'1-2-3',kind:0,seconds:6}
  let t=r.seconds-(active?remaining/240:0),p=phase(r,t),ns=r.digits.split('-').map(Number)
  g.save();panel();g.clip()
- if(active&&r.kind===5){
+ if(active&&r.kind===5&&!(inShow()&&[2,3,5].includes(show.style))){
   filmLCD(r,t,p,ns)
   if(r.special&&t>=26.6&&t<33.8){
    g.save();g.globalAlpha=windowFade(t,26.6,33.8,.35)
@@ -5725,7 +5906,8 @@ function move(e){
 }
 cv.onpointerdown=e=>{
  let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*360/r.width,y=(e.clientY-r.top)*644/r.height
- if(Math.hypot(x-180,y-591)<38||readyPush()>=8&&Math.hypot(x-180,y-232)<60||readyPush()===CANDY_PUSH&&Math.hypot(x-180,y-278)<35||readyPush()===CHAIN_PUSH&&Math.hypot(x-180,y-230)<37||verdictOpen()&&Math.hypot(x-180,y-232)<53||!verdictOpen()&&readyPush()&&readyPush()<CHAIN_PUSH&&((active?.route==='final'&&Math.hypot(x-180,y-284)<37)||Math.hypot(x-180,y-213)<40)){
+ if(pickerDown(e,x,y))return
+ if(Math.hypot(x-180,y-591)<38||[8,9].includes(readyPush())&&Math.hypot(x-180,y-232)<60||readyPush()===CANDY_PUSH&&Math.hypot(x-180,y-278)<35||readyPush()===CHAIN_PUSH&&Math.hypot(x-180,y-230)<37||verdictOpen()&&Math.hypot(x-180,y-232)<53||!verdictOpen()&&readyPush()&&readyPush()<CHAIN_PUSH&&((active?.route==='final'&&Math.hypot(x-180,y-284)<37)||Math.hypot(x-180,y-213)<40)){
   e.preventDefault()
   if(readyPush()===4&&cv.hasPointerCapture(e.pointerId)===false)cv.setPointerCapture(e.pointerId)
   pushNow(e.pointerId);return
@@ -5754,6 +5936,8 @@ cv.onpointerdown=e=>{
 }
 window.addEventListener('keydown',e=>{
  if(options.open||e.target.closest?.('button')&&e.target.matches(':focus-visible'))return
+ if(picking()&&['ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();pickStep(e.code==='ArrowUp'?-1:1);return}
+ if(['Enter','Space','ArrowUp','ArrowDown'].includes(e.code))waitForRushTap=false
  if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)pushNow(e.code)}
 })
 window.addEventListener('keyup',releaseMagic)
@@ -5763,6 +5947,7 @@ cv.addEventListener('lostpointercapture',releaseMagic)
 cv.onpointermove=move
 cv.onlostpointercapture=cv.onpointercancel=cv.onpointerup=e=>{if(e.pointerId===id){held=locked;id=null}}
 function releaseControls(){
+ pickDrag=null
  if(id!=null&&cv.hasPointerCapture(id))cv.releasePointerCapture(id)
  id=null;magic?.inputs.clear()
  if(manual||example<0)held=locked
@@ -5922,8 +6107,9 @@ const examples=[
  ['LT 突入','1,500 玉 → LT 70 回転','rush',.95],
  ['V-STOCK','500 玉のあとに追加告知','lt',.47],
  ['3,000 玉','500 玉 × 6 セット','lt',.91],['スイーツ決戦・惜敗','揃う直前で外れるパターン','final',.5],['RUSH 試聴','Fantasy 11　/　自動右打ち','rush',.1],['残保留で復活','4個目で復活','rush',.2]]
-examples.push(...showNames.map((s,i)=>[s,['色がそろえばチャンス','ペンライトが音楽と連動','光ると大当り','小さな違和感を探して','連打して、最後にPUSH'][i],i===1?'lt':'rush',.19]),
+examples.push(...showNames.slice(0,5).map((s,i)=>[s,['色がそろえばチャンス','ペンライトが音楽と連動','しぃちゃんの声で大当たり','小さな違和感を探して','連打して、最後にPUSH'][i],i===1?'lt':'rush',.19]),
  ['10連 スペシャル','ライブと上乗せを体験','lt',.58],['20連 フィナーレ','ありがとうのステージ','lt',.21])
+examples.push(['RUSHカスタム','モードを選んでPUSH','rush',.2])
 // Per-scene selections are independent of game state and the draw RNG.
 const medleyCuts={"shii": 0.0, "fantasy": 21.13, "shining": 49.74, "bank": 83.33, "burning": 116.24, "end": 144.39}
 const librarySongs={
@@ -6088,7 +6274,7 @@ const tuneTabs=document.getElementById('tuneTabs'),forecasts=document.getElement
 const meters={},switchButtons={}
 function reflectTuning(){
  styleButtons.forEach((b,i)=>b.setAttribute('aria-pressed',i===tune.style))
- document.querySelector('#styleInfo').textContent=showDetails[tune.style]+'（次の変動から）'
+ document.querySelector('#styleInfo').textContent=showDetails[tune.style]+(tune.style===6?'（次の入賞から）':'（次の変動から）')
  for(const [k,{bar,out}] of Object.entries(meters)){
   bar.value=tune[k];out.textContent=tune[k]
   bar.style.setProperty('--fill',100*(tune[k]-bar.min)/(5-bar.min)+'%')
@@ -6101,12 +6287,13 @@ function reflectTuning(){
  document.querySelector('#foreHint').textContent=['保留の色変化と変化あおりを停止','全色のマカロンとプレミアム苺保留','最終色が紫以上のときだけ変化','最終色が赤以上のときだけ変化'][tune.forecast]
  document.querySelector('#tuneStatus').textContent=persisted?'自動保存':'この画面を閉じるまで有効'
 }
-const styleButtons=showNames.map((name,i)=>{
+const styleButtons=[];for(const i of modeOrder){const name=showNames[i]
  const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>setTune('style',i)
- document.querySelector('#styles').append(b);return b
-})
+ document.querySelector('#styles').append(b);styleButtons[i]=b
+}
 function setTune(k,v){
  tune[k]=v;saveTune();applyTune();reflectTuning()
+ if(k==='style'&&bonus?.picker)bonus.picker={index:modeOrder.indexOf(v),closed:true,at:clock}
 }
 for(const [k,name] of Object.entries({master:'全体',music:'BGM',voice:'ボイス',fx:'効果音',light:'光量'})){
  const line=document.createElement('div')
@@ -6117,7 +6304,7 @@ for(const [k,name] of Object.entries({master:'全体',music:'BGM',voice:'ボイ�
  line.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>setTune(k,Math.min(5,Math.max(+bar.min,tune[k]+(i?1:-1)))))
  meters[k]={bar,out};mixRows.append(line)
 }
-for(const [k,name,hint] of [['bell','先バレ','入賞時の音・ランプ・ボイス'],['chime','確定音','大当たり確定時のキュイン音'],['metal','発射音・釘音','玉を打つ音と釘に当たる音'],['captions','ボイス字幕','通常は白・熱い時は赤・確定後は金']]){
+for(const [k,name,hint] of [['bell','通常時の先バレ','入賞時の音・ランプ・ボイス'],['chime','確定音','大当たり確定時のキュイン音'],['metal','発射音・釘音','玉を打つ音と釘に当たる音'],['captions','ボイス字幕','通常は白・熱い時は赤・確定後は金']]){
  const line=document.createElement('div');line.className='binary'
  line.innerHTML='<span><strong>'+name+'</strong><small>'+hint+'</small></span><button role="switch" aria-label="'+name+'"></button>'
  const btn=line.lastElementChild;btn.onclick=()=>setTune(k,!tune[k]);switchButtons[k]=btn
@@ -6132,6 +6319,7 @@ function tunePage(page){
 for(const b of tuneTabs.querySelectorAll('[data-page]'))b.onclick=()=>tunePage(b.dataset.page)
 document.querySelector('#resetTune').onclick=()=>{
  for(const k of (mixRows.hidden?['style','forecast','bell','chime','metal','captions']:Object.keys(meters)))tune[k]=tuneDefaults[k]
+ if(mixRows.hidden&&bonus?.picker)bonus.picker={index:0,at:-10}
  saveTune();applyTune();reflectTuning()
 }
 function hideTune(){tunePane.hidden=true;options.classList.remove('tuning')}
@@ -6151,10 +6339,11 @@ const ordinaryDraw=drawResult
 drawResult=(n,rng,stage)=>{
  if(normalPlay||example<0)return ordinaryDraw(n,rng,stage)
  if(example===6){let first=true;return ordinaryDraw(n,()=>{if(first){first=false;return .6}return rng()},stage)}
- const q=[example===5?.9:0,examples[example][3],.71,.51,.11,.2,example===11?.05:.56]
+ const q=[example===5?.9:0,examples[example][3],.71,.51,.11,.2,example===11||example===15?.05:.56]
  return ordinaryDraw(n,()=>q.shift()??.49,stage)
 }
 function startSample(i,initial=false,regular=false){
+ if(i!==15||!initial)waitForRushTap=false
  series=null;report=null;idleSince=clock;idleCalled=false
  firstLtAwardPending=false;verdict=null
  teaTick=0;chainPressed=-1;chainWait=0;resetShow();pressBursts=[];restPress=-10;menuPress=-10000;bellAt=-100;lastBellVoice=-100;previewDemo=false;duelTicket=null;rainbowAt=-100;confirmed=new WeakSet()
@@ -6179,7 +6368,10 @@ function startSample(i,initial=false,regular=false){
  if(example>=0){
   enterMode(examples[i][2]);if(i===6)say('R6',.12);power=1;held=true;startedTalk=true
   total=0;since=0;wrapping.length=0;holds=0
-  if(i>=13){
+  if(i===15){
+   previous=drawResult(1,randomDraw,'rush');startBonus(previous);winningAt=clock-8;bonus.revealAt=-90
+   priorBonus=bonus;priorRound=1
+  }else if(i>=13){
    series={hits:i===13?9:19,balls:i===13?5300:11800}
    firstLtAwardPending=false
    previous=drawResult(1,randomDraw,'lt');startBonus(previous)
@@ -6215,6 +6407,7 @@ function previewSample(variant='rainbow'){
 const tapGame=cv.onpointerdown
 cv.onpointerdown=e=>{
  if(options.open)return
+ waitForRushTap=false
  if(normalPlay){tapGame(e);return}
  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*360/b.width,y=(e.clientY-b.top)*644/b.height
  if(demoTime<0){
@@ -6226,6 +6419,7 @@ cv.onpointerdown=e=>{
    teaTab=j===0;rightMenu=j>=2;festivalTab=j===3;return
   }
   if(festivalTab){
+   if(x>=53&&x<=307&&y>=515&&y<=547){startSample(15);refreshNav();return}
    if(x>=46&&x<=314&&y>=99&&y<512){
     startSample(8+Math.floor((y-99)/59));refreshNav()
    }
@@ -6249,6 +6443,7 @@ cv.onpointerdown=e=>{
  tapGame(e)
 }
 function sampleFrame(now){
+ if(waitForRushTap&&example===15&&picking()){prev=now;draw();requestAnimationFrame(sampleFrame);return}
  const menuDelta=Math.min(.1,Math.max(0,(now-prev)/1000))
  if(options.open||document.hidden){prev=now;requestAnimationFrame(sampleFrame);return}
  if(normalPlay){
@@ -6260,9 +6455,10 @@ function sampleFrame(now){
    if(example>=0){
     if(!finished){
      step()
+     if(!normalPlay&&example===15&&hits===1&&bonus?.picker?.closed&&clock-bonus.picker.at>1.3){bonus=null;enterMode('rush')}
      if(example===6&&mode==='normal'&&!report){stopSample();demoTime=-1;held=false;break}
-     if(bonus&&bonus.set===bonus.award.sets&&bonus.round===bonus.max&&bonus.paid===9)held=false
-     if(!bonus&&(hits>(example===7?2:0)||example===5&&mode==='normal')){finished=true;held=false;balls.length=0}
+     if(!(example===15&&hits===1)&&bonus&&bonus.set===bonus.award.sets&&bonus.round===bonus.max&&bonus.paid===9)held=false
+     if(!bonus&&(hits>(example===7?2:example===15?1:0)||example===5&&mode==='normal')){finished=true;held=false;balls.length=0}
     }else{clock+=dt;if(clock-enteredAt>(example===5?1.55:3.2)){demoTime=-1;break}}
     demoTime++;acc-=dt;continue
    }
@@ -6311,7 +6507,7 @@ function sampleFrame(now){
    label('苺保留 ▶',264,491,13,'#fff5d6')
    toyAt(264,517,1.18,0,premiumBerry)
   }
-  const list=teaTab?teaModes:festivalTab?examples.slice(8):rightMenu?examples.slice(0,7):modes
+  const list=teaTab?teaModes:festivalTab?examples.slice(8,15):rightMenu?examples.slice(0,7):modes
   for(let j=0;j<list.length;j++){
    let y=99+j*59
    box(53,y,254,54,12,j<3?gold(y,54):'#fff5ea')
@@ -6322,7 +6518,11 @@ function sampleFrame(now){
    label(list[j][1],188,y+38,11.5,'#85385b')
    label('▶',287,y+27,13,pink)
   }
-  if(festivalTab)label('体験用の当たり演出です',180,527,12,cream)
+  if(festivalTab){
+   box(53,515,254,32,14,gold(515,32))
+   box(55,517,250,28,12,grad(517,28,'#ff6891','#c60348','#80002e'))
+   label('RUSH カスタム体験　▶',180,531,14,cream)
+  }
   else if(!teaTab&&rightMenu){
    box(53,515,254,32,14,gold(515,32))
    box(55,517,250,28,12,grad(517,28,'#fff9de','#ffd4e1'))
@@ -6332,6 +6532,9 @@ function sampleFrame(now){
  }
  requestAnimationFrame(sampleFrame)
 }
-openNormalPlay(true)
+let waitForRushTap=location.hash==='#rush-custom'
+if(waitForRushTap){
+ teaTab=false;rightMenu=festivalTab=true;startSample(15,true);refreshNav()
+}else openNormalPlay(true)
 sampleFrame(prev)
 </script></html>
