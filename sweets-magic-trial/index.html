@@ -60,6 +60,19 @@ dialog button{-webkit-tap-highlight-color:transparent}
 .musicTrack[data-song=shii] .audition{background:linear-gradient(#fff9e3,#ffd298);border:1px solid #fff7dd;color:#791939}
 .musicTrack[data-song=shii] .audition[aria-pressed=true]{background:#622341;color:#fff2c9}
 .musicTrack[data-song=shii] small{color:#ffe7ef;font-size:12px;font-weight:600;margin-top:2px}
+#playlist .musicTrack.locked{
+ background:radial-gradient(ellipse at 12% 15%,#b75d925c,transparent 58%),linear-gradient(113deg,#582142,#361531 70%,#602342);
+ border-color:#e4b163;box-shadow:inset 0 0 0 1px #f5cca954,0 2px 3px #95442f36
+}
+#playlist .locked button:disabled{opacity:1;cursor:default;background:transparent;-webkit-text-fill-color:currentColor}
+#playlist .locked .shiiCover{display:grid;place-items:center;align-self:center;background:radial-gradient(ellipse,#ffcf7430,transparent 70%)}
+#playlist .locked img{display:none}
+.secretLock{display:none}
+.locked .secretLock{display:block;width:88%;max-width:51px}
+.locked .shiiBadge{color:#ffe2a1}
+.locked .secretName{font-size:20px;letter-spacing:.18em;line-height:1.1}
+#playlist .locked small{font-size:clamp(10px,3.1vw,12px);color:#fff0df;white-space:nowrap}
+#playlist .locked .audition{display:none}
 .shiiCover{width:58px;height:66px;align-self:end;overflow:hidden;flex-shrink:0;position:relative;background:radial-gradient(ellipse at 50% 65%,#ffadc0 0%,transparent 72%)}
 .shiiCover img{position:absolute;top:0;width:64px;left:-3px}
 .shiiBadge{display:block;color:#ffdc89;font-size:10px;letter-spacing:1px;margin-bottom:3px;font-weight:800}
@@ -147,7 +160,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
  </div>
  <div id="playlist"></div>
  <div id="musicInfo" role="status"></div>
- <p class="musicNote">曲名で選択・試聴は12秒間です。<br>LT突入後の初当たりは「スイートマジック」。<br>全回転・決戦などは専用曲が流れます。</p>
+ <p class="musicNote">曲名で選択、試聴は12秒間です。<br>隠し曲は解禁した連チャン中だけ選べます。<br>全回転・決戦などは専用曲が流れます。</p>
  <p class="musicCredit">Fantasy 11・シャイニングスター・Burning Heart<br>音楽　魔王魂</p>
 </section>
 <section id="tunePane" hidden>
@@ -913,6 +926,7 @@ function closeRun(next){
  if((mode==='rush'||mode==='lt')&&!report)makeReport()
  if(mode==='rush'||mode==='lt')rememberRun(report)
  series=null
+ updateMusicSummary()
 }
 function beginLastHolds(){
  // The gate has closed. Only the frozen results already waiting can be revealed.
@@ -1087,7 +1101,7 @@ function enterMode(next){
  if(next!=='lt')firstLtAwardPending=false
  else if(mode!=='lt'){
   firstLtAwardPending=true
-  prepareMusic('shii')
+  if(normalPlay)prepareMusic('shii')
  }
  duelTicket=null;enteredAt=clock;mode=next;rush=turns[next];go=0;reserve.length=0;retired=null;hotGrade=0
  show.bell=-99;pickDrag=null
@@ -1096,12 +1110,18 @@ function enterMode(next){
 function startBonus(result){
  if(result.mode==='normal'||!series)series={hits:0,balls:0}
  series.hits++
+ // Waiting for V keeps a pending win, the initial duel and scripted demos locked.
+ if(normalPlay&&result.hit&&(result.mode==='rush'||result.mode==='lt')&&!series.secretOpen){
+  series.secretOpen=true
+  series.secretAt=clock
+  updateMusicSummary()
+ }
  show.encore=0;show.zone=0
  winningAt=clock
  const a=result.award
  const shiiSpecial=firstLtAwardPending&&mode==='lt'&&result.mode==='lt'
  if(shiiSpecial)firstLtAwardPending=false
- if(a.next==='lt'&&mode!=='lt')prepareMusic('shii')
+ if(normalPlay&&a.next==='lt'&&mode!=='lt')prepareMusic('shii')
  hits++;since=0;pendingV=null;rush=0;go=0;reserve.length=0
  bonus={shown:500,promptAt:-1,revealAt:-1,shiiSpecial,digit:+result.digits[0],award:a,round:1,max:a.rounds,set:1,paid:0,ticks:6000,earned:0}
  bonus.cue=Math.floor((result.flair??.1)*3)%3
@@ -1713,7 +1733,9 @@ function endSong(at=sound?.currentTime||0){
  if(tr.part==='normal'||tr.part==='rush'){
   const start=tr.key==='bank'?trackMap.normal[0]:tr.key==='fantasy'?.50:librarySongs[tr.key].start
   const progress=tr.offset+Math.max(0,at-tr.begin)-start
-  if(musicPref[tr.part]===tr.key)songOffsets[tr.part]=progress
+  if(tr.key===musicKey(tr.part)){
+   songOffsets[tr.part]=tr.key==='medley'?medleyTime(tr.offset+Math.max(0,at-tr.begin),tr.src.loopStart):progress
+  }
   if(tr.part==='normal'&&tr.key==='bank')normalAt=progress
  }
  const now=sound.currentTime
@@ -1731,13 +1753,13 @@ function scoreCue(){
  if(bonus){
   const age=clock-winningAt
   if(showingLT())return ['arrival','arrival',age,.91,bonus]
-  if(bonus.shiiSpecial){
+  if(bonus.shiiSpecial&&secretAvailable('rush')){
    // Lead into the chorus while the right-shot voice plays. One uninterrupted music source.
    if(decodedSongs.shii)return ['ltFirst','shii',librarySongs.shii.ltStart+age,(talk?.20:.435)*librarySongs.shii.trim,bonus]
    prepareMusic('shii')
    return ['win','santa',60.8+age,talk?.145:.435,bonus]
   }
-  if((bonus.mark?.level===10||bonus.mark?.level===20)&&decodedSongs.shii){
+  if((bonus.mark?.level===10||bonus.mark?.level===20)&&decodedSongs.shii&&secretAvailable('rush')){
    return ['encore','shii',72.24+clock-bonus.lastMark,(talk?.22:.405)*librarySongs.shii.trim,bonus.mark]
   }
   const fan=bonus.digit===7?rightCue+trackMap.vright[1]+.08:3.09
@@ -1795,13 +1817,13 @@ function mixMusic(){
  }
  if(dramaticPause())level=0
  const now=sound.currentTime
- if(songTrack&&(songTrack.owner!==owner||songTrack.part!==part||songTrack.key!==key)){
+ if(songTrack&&(songTrack.owner!==owner||songTrack.part!==part||songTrack.key!==key||key==='medley'&&Math.abs(songTrack.src.loopStart-medleyStart(part))>.001)){
   endSong(now+.006)
  }
  if(!songTrack){
   const src=sound.createBufferSource(),g=sound.createGain()
   src.buffer=buffer
-  const loop=librarySongs[key]?.end?[librarySongs[key].start,Math.min(librarySongs[key].end,buffer.duration)]:
+  const loop=key==='medley'?[medleyStart(part),medleyCuts.end]:librarySongs[key]?.end?[librarySongs[key].start,Math.min(librarySongs[key].end,buffer.duration)]:
    key==='bank'&&(part==='normal'||part==='rush')?[trackMap.normal[0]+7,trackMap.normal[0]+7+1451520/44100]:
    key==='challenge'?[cueLoop,cueOut]:key==='fantasy'?[94667/44100,3622667/44100]:
    key==='santa'?[714882/44100,3971330/44100]:null
@@ -5422,7 +5444,7 @@ function firstAward(result){
  b.shown=result.mode==='lt'?500:b.award.amount
  b.mark=null;b.queue=[];b.lastMark=-80
  const level=series.hits
- if(level===10||level===20)prepareMusic('shii')
+ if((level===10||level===20)&&secretAvailable('rush'))prepareMusic('shii')
  if([3,5,10,15,20].includes(level))b.queue.push({text:level+' 連',level})
 }
 function checkAwardMarks(n){
@@ -6907,6 +6929,7 @@ function stopSample(){
  speech=[];quietUntil=-1
  endSong();for(const fx of echoes)fx.close()
  normalAt=0;songOffsets.normal=0;songOffsets.rush=0
+ updateMusicSummary()
  for(const clip of demoSources){try{clip.stop()}catch{}}
  demoSources.clear()
 }
@@ -7060,19 +7083,33 @@ const storageName='sweets-magic.music.v1'
 let rememberMusic=true
 try{
  const saved=JSON.parse(localStorage.getItem(storageName)||'{}')
- for(const k of Object.keys(musicPref))if(Object.hasOwn(librarySongs,saved?.[k]))musicPref[k]=saved[k]
+ for(const k of Object.keys(musicPref))if(Object.hasOwn(librarySongs,saved?.[k])&&saved[k]!=='shii')musicPref[k]=saved[k]
+ if(saved?.normal==='shii'||saved?.rush==='shii')localStorage.setItem(storageName,JSON.stringify(musicPref))
 }catch{rememberMusic=false}
+// Keep the secret choice on this series only. The saved RUSH preference resumes next run.
+function secretAvailable(scene){
+ return scene==='rush'&&normalPlay&&(mode==='rush'||mode==='lt')&&!!series?.secretOpen
+}
+function musicKey(scene){
+ return secretAvailable(scene)&&series.secretChosen?'shii':musicPref[scene]
+}
+// The first 21.13 seconds of the existing medley are the hidden song.
+function medleyStart(scene){return secretAvailable(scene)?0:medleyCuts.fantasy}
+function medleyTime(time,start){
+ return time<medleyCuts.end?Math.max(start,time):start+(time-start)%(medleyCuts.end-start)
+}
 function songBuffer(key){return key==='bank'?bank:decodedSongs[key]}
 function prepareMusic(key){return key==='bank'?prepareBank():loadSong(key)}
 function sceneSong(scene,gain){
- const key=musicPref[scene],song=librarySongs[key]
+ const key=musicKey(scene),song=librarySongs[key]
  if(!songBuffer(key)){
   prepareMusic(key)
   return null
  }
  const start=key==='bank'?trackMap.normal[0]:key==='fantasy'?.50:song.start
  const trim=scene==='normal'&&key!=='bank'?.84:scene==='rush'&&key==='bank'?1.12:1
- return [scene,key,start+songOffsets[scene],gain*trim*(song.trim||1),scene==='rush'?(report?.owner??enteredAt):0]
+ const pos=key==='medley'?medleyTime(songOffsets[scene],medleyStart(scene)):start+songOffsets[scene]
+ return [scene,key,pos,gain*trim*(song.trim||1),scene==='rush'?(report?.owner??enteredAt):0]
 }
 const musicOpen=document.querySelector('#musicOpen'),musicPane=document.querySelector('#musicPane')
 const musicTitle=document.querySelector('#settingsTitle'),musicInfo=document.querySelector('#musicInfo')
@@ -7084,15 +7121,24 @@ let footerState=''
 function updateTrackFooter(){
  const menu=demoTime<0
  const encore=!menu&&songTrack?.part==='encore'
- const special=!menu&&!!bonus?.shiiSpecial||encore
+ const special=!menu&&secretAvailable('rush')&&(!!bonus?.shiiSpecial||encore)
+ if(!menu&&secretAvailable('rush')&&clock-series.secretAt<5&&!special){
+  if(footerState!=='unlocked'){
+   footerState='unlocked';trackFooter.classList.add('special')
+   trackFooter.firstElementChild.textContent='解禁！'
+   trackFooter.children[1].textContent='♪ スイートマジック'
+   trackFooter.lastElementChild.textContent='カスタムで選曲'
+  }
+  return
+ }
  const scene=menu?lastMusicScene:mode==='lt'||mode==='rush'||report?'rush':'normal'
- const medley=!special&&musicPref[scene]==='medley'
- let key=special?'shii':musicPref[scene]
+ const medley=!special&&musicKey(scene)==='medley'
+ let key=special?'shii':musicKey(scene)
  if(medley){
   const tr=songTrack
   let elapsed=songOffsets[scene]
   if(tr?.key==='medley'&&tr.part===scene)elapsed=tr.offset+Math.max(0,sound.currentTime-tr.begin)
-  elapsed%=medleyCuts.end
+  elapsed=medleyTime(elapsed,medleyStart(scene))
   for(const k of ['shii','fantasy','shining','bank','burning'])if(elapsed>=medleyCuts[k])key=k
  }
  const title=medley?'メドレー':encore?'記念ライブ':special?'LT初当たり':scene==='normal'?'通常 選曲':!menu&&mode==='lt'?'LT 選曲':'RUSH・LT 選曲'
@@ -7106,24 +7152,35 @@ function updateTrackFooter(){
 }
 function updateMusicSummary(){
  const summary=document.querySelector('#musicSummary')
- summary.textContent='通常　'+librarySongs[musicPref.normal].name
- summary.append(document.createElement('br'),'RUSH・LT　'+librarySongs[musicPref.rush].name)
+ summary.textContent='通常　'+librarySongs[musicKey('normal')].name
+ summary.append(document.createElement('br'),'RUSH・LT　'+librarySongs[musicKey('rush')].name)
  examples[6][1]=librarySongs[musicPref.rush].name+'　/　自動右打ち'
 }
 function musicStatus(){
- return !volume||!tune.music?'左下のカスタムで全体とBGMの音量を上げてね':!rememberMusic?'この画面を開いている間だけ保存されます':'選択中　'+librarySongs[musicPref[musicScene]].name
+ return !volume||!tune.music?'左下のカスタムで全体とBGMの音量を上げてね':!rememberMusic?'この画面を開いている間だけ保存されます':'選択中　'+librarySongs[musicKey(musicScene)].name
 }
 function refreshMusic(){
  for(const tab of musicTabs.children)tab.setAttribute('aria-pressed',tab.dataset.scene===musicScene)
  for(const row of playlist.children){
-  const key=row.dataset.song,chosen=musicPref[musicScene]===key,playing=previewKey===key
+  const key=row.dataset.song,chosen=musicKey(musicScene)===key,playing=previewKey===key
   row.classList.toggle('chosen',chosen)
   row.firstElementChild.setAttribute('aria-pressed',chosen)
   if(key==='shii'){
-   row.querySelector('.shiiBadge').textContent=chosen?'✓ 選択中':'✦ 注目曲 ✦'
+   const locked=!secretAvailable(musicScene)
+   row.classList.toggle('locked',locked)
+   row.firstElementChild.disabled=row.lastElementChild.disabled=locked
+   row.querySelector('.shiiBadge').textContent=locked?'✦ シークレット ✦':chosen?'✓ 選択中':'✦ 解禁！ ✦'
+   row.querySelector('.secretName').textContent=locked?'？？？':librarySongs.shii.name
+   row.querySelector('small').textContent=locked?(secretAvailable('rush')?'RUSH・LT限定':'RUSH・LT中の大当たりで解禁'):librarySongs.shii.detail
+   if(locked){
+    row.lastElementChild.removeAttribute('aria-label')
+    row.lastElementChild.removeAttribute('aria-pressed')
+    row.lastElementChild.textContent=''
+    continue
+   }
   }else{
    row.querySelector('.disc').textContent=chosen?'✓':'♪'
-   row.querySelector('small').textContent=chosen?'選択中':librarySongs[key].detail
+   row.querySelector('small').textContent=chosen?'選択中':key==='medley'&&!secretAvailable(musicScene)?'全4曲の聴きどころをつなぐ':librarySongs[key].detail
   }
   const audition=row.lastElementChild
   audition.setAttribute('aria-pressed',playing)
@@ -7139,6 +7196,7 @@ function stopPreview(){
  if(previewCtx)previewCtx.suspend().catch(()=>{})
 }
 async function listenSong(key){
+ if(key==='shii'&&!secretAvailable(musicScene))return
  const same=previewKey===key
  stopPreview()
  if(same||!volume||!tune.music){refreshMusic();return}
@@ -7160,7 +7218,7 @@ async function listenSong(key){
   gain.gain.linearRampToValueAtTime(0,end)
   src.connect(gain);gain.connect(previewCtx.destination)
   src.onended=()=>{if(ticket===previewTicket){stopPreview();refreshMusic()}}
-  src.start(begin,librarySongs[key].demo,12);previewSrc=src
+  src.start(begin,key==='medley'?medleyStart(musicScene):librarySongs[key].demo,12);previewSrc=src
   musicInfo.textContent='試聴中　'+librarySongs[key].name
  }catch{
   if(ticket===previewTicket){stopPreview();refreshMusic();musicInfo.textContent='再生できませんでした。もう一度お試しください。'}
@@ -7171,15 +7229,24 @@ for(const [key,song] of Object.entries(librarySongs)){
  row.className='musicTrack';row.dataset.song=key
  row.innerHTML='<button class="pickSong"><span class="disc" aria-hidden="true"></span><span>'+song.name+'<small></small></span></button><button class="audition"></button>'
  if(key==='shii'){
-  row.firstElementChild.innerHTML='<span class="shiiCover" aria-hidden="true"><img alt=""></span><span><span class="shiiBadge"></span>'+song.name+'<small>'+song.detail+'</small></span>'
+  row.firstElementChild.innerHTML=`<span class="shiiCover" aria-hidden="true"><img alt="">
+   <svg class="secretLock" viewBox="0 0 60 64" fill="none">
+    <path d="M17 29V19a13 13 0 0 1 26 0v10" stroke="#ffdfa0" stroke-width="5"/>
+    <rect x="9" y="24" width="42" height="33" rx="10" fill="#fac679" stroke="#fff3c7" stroke-width="2"/>
+    <path d="M30 38c-7-10-16 0 0 10 16-10 7-20 0-10" fill="#882450"/>
+    <path d="m6 12 1.6 5L12 19l-4.4 1.6L6 26l-1.5-5.4L0 19l4.5-2ZM52 2l2 6 5 2-5 2-2 6-2-6-5-2 5-2Z" fill="#fff4c9"/>
+   </svg></span><span><span class="shiiBadge"></span><span class="secretName"></span><small></small></span>`
   row.querySelector('img').src=arts[2].src
  }else row.style.setProperty('--disc',song.tint)
  row.firstElementChild.onclick=()=>{
+  if(key==='shii'&&!secretAvailable(musicScene))return
   lastMusicScene=musicScene
   if(previewKey!==key)stopPreview()
-  if(musicPref[musicScene]!==key){
+  if(musicKey(musicScene)!==key){
    if(songTrack?.part===musicScene)endSong()
-   musicPref[musicScene]=key;songOffsets[musicScene]=0
+   if(secretAvailable(musicScene))series.secretChosen=key==='shii'
+   if(key!=='shii')musicPref[musicScene]=key
+   songOffsets[musicScene]=0
    if(musicScene==='normal')normalAt=0
    try{localStorage.setItem(storageName,JSON.stringify(musicPref));rememberMusic=true}catch{rememberMusic=false}
    prepareMusic(key)
@@ -7200,7 +7267,7 @@ function resetMusicPanel(){
  stopPreview();musicPane.hidden=true;musicOpen.hidden=false;musicTitle.textContent='プレイ設定'
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&previewKey){stopPreview();refreshMusic()}})
-updateMusicSummary()
+updateMusicSummary();refreshMusic()
 for(const k of new Set(Object.values(musicPref)))if(k!=='bank'&&k!=='fantasy')prepareMusic(k)
 
 const tuneKey=document.getElementById('tuneKey'),tunePane=document.getElementById('tunePane')
