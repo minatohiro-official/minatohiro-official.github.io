@@ -1108,7 +1108,11 @@ function startBonus(result){
  show.bell=-99;pickDrag=null
  bonus.answer=show.clue?.spin===result?show.clue.id:0
  show.clue=null
- if(normalPlay||example===15&&hits===1)bonus.picker={index:modeOrder.indexOf(tune.style),at:-10}
+ // A 300 BONUS leads to the duel, even when its outcome is already known.
+ // Only an award leading directly to RUSH or LT can offer the mode picker.
+ if((a.next==='rush'||a.next==='lt')&&(normalPlay||example===15&&hits===1)){
+  bonus.picker={index:modeOrder.indexOf(tune.style),at:-10}
+ }
  firstAward(result)
 }
 function upperRound(){return bonus&&bonus.max===4&&bonus.round===1}
