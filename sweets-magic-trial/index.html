@@ -626,6 +626,7 @@ function enterStart(){
  const rank=previewDemo?6:pickPreview(spin,roll)
  const item=rememberCandy(Object.freeze({born:clock,spin,rank,berry:berryVariant(spin,rank,roll)}),previewDemo?.8:(roll*100)%1)
  wrapping.push(item)
+ if(reveals.get(item)?.enabled&&rank>=3&&mode==='normal'&&!bonus)show.inFlash=clock
  if(tune.bell&&rank>=4)ringEntry()
  return item
 }
@@ -768,8 +769,8 @@ function macaron(rank,preview=false){
  candyEllipse(-3.4,-5.16,3.25,1.2,'#fff7dfda',-.26)
  dot(1.42,-5.65,.8,'#fffdf6');g.restore()
 }
-function ripeBerry(){
- candyEdge('M0 -7 C7 -11 12 -4 8 3 Q0 17 -8 3 C-12 -4 -7 -11 0 -7Z',grad(-9,20,'#ffaaa1','#ff383c','#d80830','#9d002e'),'#ffe395',.88)
+function ripeBerry(gilded=false){
+ candyEdge('M0 -7 C7 -11 12 -4 8 3 Q0 17 -8 3 C-12 -4 -7 -11 0 -7Z',gilded?gold(-9,20):grad(-9,20,'#ffaaa1','#ff383c','#d80830','#9d002e'),'#ffe395',.88)
  for(let j=0;j<3;j++)for(let k=0;k<4-j;k++)candyEllipse((k-(3-j)*.5)*4.2,j*3.6-2.38,.74,1.13,'#ffdf83',.14)
  candyEllipse(-4.1,-4,2.7,1.33,'#fff6ecd9',-.59)
  candyEdge('M0 -8 Q-5 -12 -8 -8 L-4 -7 L-5 -4 L0 -6 L4 -4 L4 -7 L8 -8 Q6 -11 1 -9 L2 -12 L0 -12 Z',grad(-12,9,'#ffe56b','#9bdf45','#108b41'),'#225735',.6)
@@ -897,6 +898,7 @@ function makeReport(){
 function closeRun(next){
  if(next!=='normal')return
  if((mode==='rush'||mode==='lt')&&!report)makeReport()
+ if(mode==='rush'||mode==='lt')rememberRun(report)
  series=null
 }
 function beginLastHolds(){
@@ -916,6 +918,7 @@ function revealLastHold(r){
  previous=ticket;total++;since++;r.checked++
  if(ticket.hit){
   r.winner=ticket;r.revivedAt=clock;reserve.length=0
+  r.revival=r.santa?2:(ticket.flair<.5?1:0)
   confirmChime(ticket);rainbowAt=clock;playClip('jack',.43,.26);say('R16',.18)
   return
  }
@@ -1012,16 +1015,17 @@ function resultLCD(){
  if(santa){g.translate(14,12);g.scale(.73,.88)}
  box(96,91,153,23,11,gold(91,23))
  box(98,93,149,19,9,grad(93,19,lt?'#dc89dd':'#ff80a7',accent))
- label(lt?'SWEETS LT  RESULT':'SWEETS RUSH  RESULT',172.5,103,11.7,'#fff')
+ label(r.winner&&r.revival===2?'聖夜の奇跡':r.best&&t>1.65?'自己ベスト更新！':lt?'SWEETS LT  RESULT':'SWEETS RUSH  RESULT',172.5,103,11.7,'#fff')
  g.restore()
  if(!r.winner&&r.balls>=50000)rim(t,foil(t),1)
+ if(r.best&&t>1.65){rim(t,gold(65,310),1);for(let j=0;j<25;j++)sparkle(47+j*89%263,99+(j*17+t*43)%183,2+j%4,'#fff393')}
  if(r.winner){
   const age=clock-r.revivedAt
   nightVeil('#fff2c9',.24+.76*(1-ease(age/.34)))
-  for(let j=0;j<35;j++){
-   const a=j*2.4+age*.48,d=35+(age*93+j*32)%124
-   sparkle(180+Math.cos(a)*d,211+Math.sin(a)*d,1+4*Math.sin(d*.027)**2,'#fff')
-  }
+  reviveFlourish(r,age)
+
+
+
   candyTitle('復活！',180,166,48,age,candyStyle.berry)
   for(let j=0;j<3;j++){
    const k=ease((age-.14-.09*j)/.23)
@@ -1085,6 +1089,7 @@ function startBonus(result){
  if(a.next==='lt'&&mode!=='lt')prepareMusic('shii')
  hits++;since=0;pendingV=null;rush=0;go=0;reserve.length=0
  bonus={shown:500,promptAt:-1,revealAt:-1,shiiSpecial,digit:+result.digits[0],award:a,round:1,max:a.rounds,set:1,paid:0,ticks:6000,earned:0}
+ bonus.cue=Math.floor((result.flair??.1)*3)%3
  show.bell=-99;pickDrag=null
  bonus.answer=show.clue?.spin===result?show.clue.id:0
  show.clue=null
@@ -1193,6 +1198,7 @@ function step(){
   releaseVerdict(false)
  }
  advance();magicTick();updateSweetness();questChime();cue();impact();fxSound();talk();armVerdict();watchBreak()
+ if(active&&!teaIntro())productionTick(active,active.seconds*240-remaining)
 }
 
 const ink='#643044',teal='#ce3063',white='#fff',field='#f5f6ef'
@@ -1316,6 +1322,7 @@ function playClip(name,gain=1,delay=0,limit=0,echo=false){
  demoSources.add(src);src.onended=()=>{demoSources.delete(src);src.disconnect();v.disconnect()}
 }
 function quietBoard(){
+ if(dramaticPause())return 0
  if(quietRush())return 1
  if(active?.route==='final')return remaining<1056?0:.21
  if(bonus)return bonus.round===1&&bonus.ticks>4200?.35:.88
@@ -1704,6 +1711,7 @@ function mixMusic(){
   if(!bank)return
   part='normal';key='bank';time=trackMap.normal[0]+normalAt;level=.23;owner=0;buffer=bank
  }
+ if(dramaticPause())level=0
  const now=sound.currentTime
  if(songTrack&&(songTrack.owner!==owner||songTrack.part!==part||songTrack.key!==key)){
   endSong(now+.006)
@@ -2243,7 +2251,7 @@ function modeScreen(){
  g.save();panel();g.clip()
  backdrop(clock,duel?3:mode==='lt'?2:0)
  g.save();g.globalAlpha=.42;rays(180,202,clock*.28);g.restore()
- if(!pendingV&&!duel)scenery(mode==='lt'?8:7,.52)
+ if(!pendingV&&!duel)rushBackdrop(currentStyle(),mode==='lt',clock-enteredAt,clock-enteredAt)
  if(pendingV){
   ribbonText('図柄揃い！',136,22,true)
   for(let i=0;i<3;i++)drawOne(pendingV,0,i,+pendingV.digits[i*2],0,{scale:.89,z:0,gap:56,y:198,open:1,height:52,stretch:0})
@@ -2450,6 +2458,7 @@ function armVerdict(){
 function releaseVerdict(manual){
  if(!verdictOpen())return
  verdict.open=false
+ verdict.released=clock
  if(manual){
   enableSound()
   pushedAt=clock
@@ -2643,6 +2652,7 @@ function lightState(){
  const s=baseLights()
  if(rushLamp()||quietRush()||inShow()&&show.style===3)return s
  if(!active||bonus||s.dark||s.rainbow||s.hit||s.film||blackout(active)||clock-bellAt<3.85)return s
+ const staged=productionLight();if(staged)return staged
  const a=clock-pushedAt
  const item=wrapping.find(el=>revealAge(el)<1.06)
  const t=active.seconds-remaining/240,h=teaIntro()?0:visibleHeat(active,t,phase(active,t))
@@ -3099,6 +3109,7 @@ function duelLCD(t){
   spellRing(t*.33,180,184,43,'#ffed9b',q)
   if(u<0)bijou(t,180+4*shake*Math.cos(tap*86),184,1.04+.11*shake,q,1)
   else{bijou(t,180,184,.74+.3*ease(u/.34),.5);spray(u,180,184,true)}
+  chocoChips(u>=0?u:tap,u)
   if(tap<.34){ripple(180,184,tap*2,58);g.save();g.globalAlpha=.68;spray(tap*2.2,180,183,true);g.restore()}
   magicBar(q,q>=1?'MAX！':m.taps+' 連打')
  }else if(k===1){
@@ -3107,10 +3118,12 @@ function duelLCD(t){
   chargeIcons(t*(heldNow?1.43:1),q)
   flare(180,184,32+48*q,'#ffe3b4')
   bijou(t,180,184,.65+.4*q+.045*Math.sin(7*t),q)
+  if(heldNow||q>.1)chargeRays(t,q)
   magicBar(q,q===1?'チャージ完了！':Math.floor(100*q)+' %')
  }else{
   const power=.28*q
   const y=190
+  g.save();g.translate(180,y);const zoom=1+.16*ease((t-15.6)/4);g.scale(zoom,zoom);g.translate(-180,-y)
   fanLines(t,180,y,.24+.56*power,true)
   for(let j of [-1,1]){
    g.save();g.translate(180,y);g.scale(j,1)
@@ -3123,6 +3136,7 @@ function duelLCD(t){
   }
   spellRing(t*.9,180,y,48,'#ffeccd')
   bijou(t,180,y,1.12+.1*power+.043*Math.sin(t*8),.8)
+  g.restore()
   if(!cutin)ribbonText('想いを込めて…',138,20,true)
   if(t>17.05){
    duelNumbers(r,t,259,38,false)
@@ -3156,8 +3170,9 @@ function duelNumbers(r,t,y,size,stop){
 function duelEnding(t,r){
  const a=t-22.7
  nightFill('#12061e')
- if(a<0){
-  const gap=134*(1-ease((t-20.6)/.4))
+ if(a>=0&&a<.41&&r.hit){spellField(t,2,1);fanLines(t,180,208,.84,true)}
+ if(a<0||r.hit&&a<.41){
+  const gap=a>=0?155*ease(a/.41):134*(1-ease((t-20.6)/.4))
   for(const sign of [-1,1]){
    g.save();g.translate(180+sign*gap,208);g.scale(sign,1)
    box(1,-124,139,254,0,grad(-124,254,'#0e051c','#410c31','#1b071e'))
@@ -3175,7 +3190,7 @@ function duelEnding(t,r){
   const strength=Math.max(0,1-4*Math.abs(t-21.4),1-4*Math.abs(t-22.15))
   flare(180,208,38+50*strength,'#fc196cb3')
   heart(180,208,7+11*strength,'#ffedce')
-  if(t>22.2)fanLines(t,180,208,ease((t-22.2)*2),true)
+  if(a>=0)flare(180,208,92,'#fffbd5');else if(t>22.2)fanLines(t,180,208,ease((t-22.2)*2),true)
  }else if(r.hit){
   spellField(t,2,1);rim(t,foil(t),1);fireFlowers(22.8+a);shower()
   fanLines(a,180,206,.83);spray(a,180,210)
@@ -3548,6 +3563,7 @@ function drawOne(r,t,i,n,dy,layout){
  const height=layout.height
  g.save()
  g.beginPath();g.rect(x-gap/2,y-height/2,gap,height);g.clip()
+ symbolKick(r,t,i,x,y)
  g.translate(x,y+dy*height/94);g.scale(scale,scale)
  if(open>.8&&symbols[n-1].naturalWidth){
    g.drawImage(symbols[n-1],-28,-28,56,56)
@@ -3626,6 +3642,7 @@ function sugarSky(u,night){
 }
 function questBanner(name,caption,steps,compact=false){
  if(readyPush()===2)return
+ if(active&&bonusCue(active)&&!active.fast&&active.kind>=3&&active.kind<5){const age=active.seconds-remaining/240-cueMoment(active);if(age>=0&&age<1.55)return}
  if(compact){
   const wide=Math.max(128,Math.min(157,caption.length*14+38))
   box(180-wide/2,98,wide,24,12,gold(98,24))
@@ -3755,6 +3772,7 @@ function towerQuest(r,t){
   }
  }
  let cap=count===0?'ケーキを積み上げて！':count===1?'もう一段！':count===2?'ぴったりを狙え！':up?'タワー完成！':count===3?'最後の一段！':fail?'あっ…！':'タワー完成！'
+ if(u>=6.2&&bonusCue(r)){const [x,y,k]=point(0,2*th,0);candyEllipse(x,y,44*k,3*k,gold(y-3,6));sparkle(x+40*k,y,6,'#fff')}
  questBanner('スイーツタワー',u<1.32?'スイーツタワー':cap,count,true)
  if(up&&u>10.19){
   fanLines(u,180,210,.67);ripple(180,218,u-10.19,112)
@@ -3765,6 +3783,7 @@ function towerQuest(r,t){
 function catchQuest(r,t){
  const u=t-26.2
  sugarSky(u,true)
+ if(u>6.5&&bonusCue(r))for(let j=0;j<18;j++)teaStar(59+j*43%244,109+(j*73+u*91)%169,5,u+j)
  for(let j=0;j<36;j++){
   let y=105+((j*17+u*(16+j%7))%155),x=66+j*83%231+Math.sin(u+j)*5
   dot(x,y,1.4,'#fffdeaa3')
@@ -4383,6 +4402,7 @@ function filmLCD(r,t,p,ns){
   }else nightReel(cut)
   const fade=r.fast?1:1-ease((t-33.54)/.32)
   filmRim(t,move*fade);gemstoneHalo(t,move*fade)
+  if(move===1&&cut>1&&cut<33.5)liveStars(cut)
  }
  const starts=previous?.digits||'1-2-3'
  const gap=homeCards.gap+(14-homeCards.gap)*move,Y=homeCards.y+(264-homeCards.y)*move
@@ -4492,6 +4512,7 @@ function craneQuest(r,t){
    line(10,5,w,19,width,col);line(w,19,w-1,36,width,col);line(w-1,36,tip,43,width,col)
   }
   bulb(w,19,3.3,'#ec3671');bulb(w-1,36,2.55,'#de5981')
+  if(t>14.7&&bonusCue(r)){line(w,19,w-1,36,4,'#ffbd26');sparkle(tip,43,6+2*Math.sin(8*t),'#fff5a7')}
   g.restore()
  }
  box(-19,-8,38,18,9,gold(-8,18));box(-16,-6,32,14,7,grad(-6,14,'#ffb9df','#fa207b','#a1115c'))
@@ -4561,7 +4582,8 @@ function parfaitQuest(r,t){
  if(t>17.56){
   for(let j=1;j<7;j++)sparkle(x+j*5,y-j*2+Math.sin(j+t*12)*4,3-j*.38,'#fffeb4')
  }
- flare(x,y,19,'#fff9a7');toyAt(x,y,1.16,spin,ripeBerry)
+ flare(x,y,19,'#fff9a7');toyAt(x,y,1.16,spin,()=>ripeBerry(t>14.7&&bonusCue(r)))
+ if(t>14.7&&bonusCue(r))sparkle(x-6,y-5,7,'#fff8c6')
  if(r.hit&&t>19.06)ripple(107,154,t-19.06,51)
 }
 
@@ -4576,6 +4598,346 @@ const show={}
 // RUSH presentation reads immutable tickets. Only accepted GO entries can ring.
 const modeOrder=[0,5,6,2,3,1]
 const clueNames=['','左下に虹のハート','ハンドルに虹の星','左のパネルにサンタしぃ','一瞬だけBGMが消えた','確定音とロゴの輝き','ステージに王冠','PUSHが金色に光った','右下に小さなハート']
+// Presentation is a pure function of an already-issued ticket. No gameplay RNG is consumed.
+const finaleNames=['金の王冠','虹のアーチ','流れ星の夜','幸せの四つ葉','天使の羽','ダイヤの雨','サンタの贈り物','ハートの花火','星の砂時計','金のマカロン','双子の彗星','魔法の鍵']
+const routeLabel={teaSave:'星降るティータイム',teaWin:'星降るティータイム',teaMiss:'星降るティータイム',tower:'スイーツタワー',parfait:'いちごパフェ',claw:'マカロンクレーン',catch:'スイーツキャッチ'}
+const routeBonus={tower:'金のプレート',parfait:'黄金のいちご',claw:'金のアーム',catch:'星のシャワー',teaWin:'一番星',teaSave:'一番星',teaMiss:'一番星'}
+function edition(r){
+ const u=r.flair??.86
+ return !r.fast&&r.hit&&r.kind>=3&&r.kind<=4&&u>=.16&&u<.34?1+Math.min(11,Math.floor((u-.16)/.015)):0
+}
+function overture(r){
+ if(!r||r.fast||r.kind===5||r.chain>1||!Number.isFinite(r.flair))return ''
+ if(edition(r)===12)return 'next'
+ const u=(r.flair*43)%1
+ if(r.kind>=3&&u<(r.hit?.26:.09))return 'next'
+ if(r.kind>=2&&u<(r.hit?.46:.18))return 'parade'
+ if(r.kind>=1&&u<(r.hit?.55:.23))return 'hush'
+ return u<(r.kind?.75:.055)?'skip':''
+}
+function bonusCue(r){return r.heat>0&&(r.flair??1)<(r.hit?.86:.57)}
+function cueMoment(r){return r.kind===4?32.78:teaRoute(r)?19.4:isArcade(r)?24.78:19.2}
+function sweetPrelude(r,t,p){
+ if(!active||r.fast||teaIntro()||r.kind===5||p.end)return
+ const what=overture(r),v=edition(r)
+ if(t<2.45&&!show.zone&&r.chain===1){
+  if(what==='next'){
+   const q=windowFade(t,.07,2.42,.22)
+   if(q>0){
+    g.save();g.beginPath();g.rect(33,190-110*q,294,220*q);g.clip()
+    nightFill('#310929');scenery(r.kind===4?3:4,.82);nightVeil('#501230',.51)
+    for(let s of [-1,1]){
+     const y=190+s*78
+     line(36,y,324,y,3,'#ffdb8d')
+     for(let j=0;j<18;j++)box(25+(j*18+t*56)%308,y-3+s*10,10,6,1,'#fff2bc')
+    }
+    g.translate(180,186);g.scale(.9+.13*ease(t/2),.9+.13*ease(t/2))
+    prismTitle('次回予告',0,-16,30)
+    placard(v===12?(r.route==='claw'?'スイーツタワー':'マカロンクレーン'):routeLabel[r.route]||'スイーツマジック',0,30,182,'#9a1344',14)
+    g.restore()
+   }
+  }else if(what==='parade'){
+   for(let j=0;j<19;j++){
+    const f=(t-j*.063)/1.17
+    if(f<0||f>1)continue
+    const x=335-310*f,y=252-(j%3)*35-26*Math.abs(Math.sin(9*f+j)),z=.87+.45*(j%3===0)
+    toyAt(x,y,z,.2*Math.sin(f*13),()=>j%4===0?picture(j%8?9:3,0,0,40,51):macaron(1+j%5,true))
+   }
+  }else if(what==='hush'){
+   nightVeil('#1b102c',.74*windowFade(t,.04,.93,.18))
+   if(t<1)line(180-94*Math.sin(Math.PI*t),199,180+94*Math.sin(Math.PI*t),199,1.5,'#fffbea')
+  }else if(show.change>=turnAt-.01&&t>.48&&t<2.2&&!show.zone){
+   g.save();g.globalAlpha=windowFade(t,.48,2.2,.28)
+   placard(scenes[show.room],180,111,136,'#782046',12);g.restore()
+  }
+ }
+ if(v&&t>4.82&&t<6.57){
+  rareShow(v,t-4.82)
+  if(v===12&&r.chain===1&&!show.zone&&t>5.26&&t<6.44)placard('行き先変更！ '+routeLabel[r.route],180,117,185,'#922247',11)
+ }
+ if(r.kind>=3&&bonusCue(r)&&routeBonus[r.route]){
+  const u=t-cueMoment(r)
+  if(u>=0&&u<1.55){
+   const q=windowFade(u,0,1.55,.19)
+   g.save();g.globalAlpha=q
+   const x=180+100*(1-ease(u/.24))-100*ease((u-1.32)/.23)
+   placard(routeBonus[r.route]+'！',x,112,157,'#9d3503',13)
+   for(const s of [-1,1])sparkle(x+s*69,108,4+3*Math.cos(u*6),'#fff491')
+   g.restore()
+  }
+ }
+}
+function rareShow(id,u){
+ const a=windowFade(u,0,1.75,.13)
+ g.save();g.beginPath();g.rect(30,189-95*a,300,190*a);g.clip()
+ nightFill(grad(90,190,'#59164c','#b72c64','#6d1950'))
+ if(id===7)portraitScene(santaPhoto,160,346+18*u)
+ else{
+  scenery([3,6,7,8][id%4],.47)
+  flare(180,171,87,'#ffbd7380')
+  spellRing(.85*u,180,170,46,'#ffde99')
+  for(let j=0;j<22;j++){
+   const th=j*2.4,d=38+(u*51+j*45)%100
+   sparkle(180+Math.cos(th)*d,170+Math.sin(th)*d,2+2*Math.cos(j+5*u),'#ffeabb')
+  }
+ }
+ g.save();g.translate(180,168)
+ const z=.65+.55*ease(u/.3)+.07*Math.sin(u*6);g.scale(z,z)
+ if(id===1)toyAt(0,24,2.2,0,()=>dessertCrown(true))
+ if(id===2)for(let i=0;i<7;i++){g.beginPath();g.arc(0,15,42-4*i,Math.PI,Math.PI*2);g.strokeStyle=foil(u+i*.15);g.lineWidth=4.3;g.stroke()}
+ if(id===3||id===11)for(let j=0;j<(id===3?5:2);j++){
+  const k=(u*.83+j*.23)%1,s=j%2&&id===11?-1:1,x=s*(86-165*k),y=-57+104*k
+  line(x,y,x+38*s,y-26,2,'#ffe5a6');teaStar(x,y,12,u*5)
+ }
+ if(id===4)for(let j=0;j<4;j++){g.rotate(1.571);heart(0,-17,14,'#89fcb0')}
+ if(id===5){
+  for(let s of [-1,1])for(let i=0;i<5;i++)candyEllipse(s*(23+i*3),i*4-13,21-i,5,'#fff8df',s*(-.55+Math.sin(7*u)*.27))
+  heart(0,0,19,'#ff4975')
+ }
+ if(id===6)for(let i=0;i<21;i++)toyAt((i*67)%160-80,(i*31+u*90)%130-65,1,0,()=>shell('M-7 0L0 -11L7 0L0 11Z',foil(u+i),'#fffddb',1))
+ if(id===8)for(let j=0;j<22;j++){let q=(j*.065+u)%1;heart(62*q*Math.cos(j*2.4),43*q*Math.sin(j*2.4),8*(1-q)+2,foil(u+j))}
+ if(id===9){
+  g.rotate(Math.PI*ease((u-.36)/.65));shell('M-16 -25H16L-16 25H16Z','#ffd463','#fff9d7',3);teaStar(0,0,10,u*3)
+ }
+ if(id===10)toyAt(0,5,2.25,.14*Math.sin(u*7),()=>previewCandy(5))
+ if(id===12){g.rotate(.68+.16*Math.cos(6*u));line(0,-4,0,34,7,'#ffd663');line(0,28,11,28,6,'#fff59a');heart(0,-10,18,'#ffdc56');heart(0,-10,10,'#d5265b')}
+ g.restore()
+ for(let y of [99,279])line(28,y,332,y,3,'#ffed9e')
+ prismTitle(finaleNames[id-1],180,241,21)
+ g.restore()
+}
+// Anticipation and settle are sub-symbol motions. They never substitute a digit.
+function symbolKick(r,t,i,x,y){
+ if(!active||r!==active||r.kind===5||teaIntro()||quietRush())return
+ const at=[r.fast?r.seconds*.24:r.seconds===3?.95:2.1,r.seconds-.55,rightAt(r)][i]
+ const u=t-at
+ if(u>=0&&u<.43){
+  const d=Math.sin(u*22)*Math.exp(-9*u),z=i===1&&r.hit?1.6:1
+  g.translate(x,y+d*9*z);g.scale(1+.064*d*z,1-.12*d*z);g.translate(-x,-y)
+ }
+ if(!show.zone&&!r.fast&&overture(r)==='skip'){
+  if(t<.5)g.translate(0,-10*Math.sin(Math.PI*sat((t-.045*i)/.39)))
+  if(i!==1&&u<0&&u>-.42)g.translate(0,13*Math.sin((u+.42)*Math.PI/.42))
+ }
+}
+function dramaticPause(){
+ if(!active||teaIntro())return false
+ if(quietRush())return false
+ if(verdict?.spin===active&&!verdict.open&&clock-verdict.released<.24)return true
+ return !show.zone&&!active.fast&&overture(active)==='hush'&&remaining>active.seconds*240-174
+}
+function productionTick(r,n){
+ if(r.fast){
+  if(r.route!=='final'&&n===1&&!quietRush()&&show.style!==3){
+   if(rush===10||rush===1)playClip('build',.38,0,.87)
+   else if(rush<10&&rush>1)playClip('select',.17,0,.18)
+  }
+  return
+ }
+ if(n===1){
+  const name=show.zone?null:overture(r)
+  if(name==='next')playClip('fall',.38,0,.82)
+  if(name==='parade')playClip('glint',.44)
+  if(name==='skip')playClip('bounce',.24,0,.49)
+ }
+ if(n===1160&&edition(r)) {confirmChime(r);rainbowAt=clock}
+ if(n===Math.round(cueMoment(r)*240)&&r.kind>=3&&r.kind<5&&bonusCue(r))playClip('glint',.42)
+}
+function productionLight(){
+ if(!active||teaIntro()||quietRush()||inShow()&&show.style===3)return null
+ const t=active.seconds-remaining/240,u=dropTime(active)-.42
+ const impact=u>=0&&u<.68
+ const win=active.hit&&remaining<=132
+ if(!impact&&!win&&!dramaticPause())return null
+ return {red:0,rainbow:win?1:0,hue:win?clock*162:40,t,hit:win,film:false,dark:!impact&&!win,strength:win?1:impact?1-ease(u/.68):0,accent:true}
+}
+function releaseCurtain(){
+ if(!active||verdict?.spin!==active||verdict.open||active.route==='final')return
+ const d=clock-verdict.released
+ if(!(d>=0&&d<.39))return
+ g.save();panel();g.clip()
+ const q=Math.sin(Math.PI*sat(d/.39))**2
+ for(const s of [-1,1]){
+  const y=202+s*(140-128*q)
+  box(31,s<0?y-149:y,300,149,0,'#23071e')
+  line(35,y,325,y,1.3,'#ffd379')
+ }
+ g.restore()
+}
+function rushBackdrop(style,lt,v,beat){
+ g.save()
+ if(style===1||style===4)concertStage(beat,lt,lt?8:7)
+ else{
+  nightFill('#381d49');scenery(({0:9,2:2,3:1,5:3,6:6})[style]??7)
+  nightVeil(({0:'#7d1347',2:'#941747',3:'#143644',5:'#150b3f',6:'#470125'})[style]||'#410d34',style===5?.57:.39)
+  if(style===0){
+   for(let j=0;j<12;j++){
+    let x=36+(v*12+83*j)%290,y=260+10*Math.sin(v+j*3)
+    if(rush<=10&&x>80&&x<280)continue
+    toyAt(x,y,.91+.11*Math.sin(v*4+j),.26*Math.sin(v+j),()=>previewCandy(1+j%5))
+   }
+  }else if(style===2){
+   for(let j=0;j<24;j++){
+    let f=(j*.33+v*.16)%1
+    heart(180+(j%2?1:-1)*(92+27*Math.cos(j+f*4)),320-234*f,4+5*Math.sin(f*Math.PI),j%3?'#ffd4e5':'#fff9cc')
+   }
+  }else if(style===3){
+   for(let j=0;j<9;j++)dot(51+j*32,93,1.4,'#ffeabb')
+  }else if(style===5){
+   for(let j=0;j<30;j++)sparkle(47+j*77%263,89+j*47%197,1.7+Math.sin(v*1.4+j),'#c1dcff')
+  }else if(style===6){
+   for(let j=-5;j<=5;j++)line(180,207,180+59*j,339,.8,'#ff73a095')
+   for(let j=0;j<7;j++){
+    const k=((j/7+v*.31)%1)**2
+    line(180-226*k,207+125*k,180+226*k,207+125*k,2*k,'#ffbfbf')
+   }
+   if(rushLamp())for(let s of [-1,1])flare(180+s*114,180,86,'#ff134abb')
+  }
+ }
+ if(lt)rim(v,'#ffda75',.72)
+ if(rush>0&&rush<=10&&!report){
+  for(let j=0;j<10;j++){
+   const x=180+(j-4.5)*14
+   heart(x,style===1?140:277,4.6,j>=rush?'#533146':rush<=3?'#ff4e73':'#ffde7a')
+   if(j===rush-1)sparkle(x+2,(style===1?140:277)-3,2.3+Math.sin(7*v),'#fff7c0')
+  }
+  if(rush===1&&[0,1,6].includes(style))rim(v,'#ffbf79',.68+.26*Math.sin(6*v))
+ }
+ g.restore()
+}
+function lastMagic(a,tone){
+ placard('LAST CHANCE',180,109,160,tone,14)
+ for(let j=0;j<14;j++){
+  const th=2.4*j+a*2,d=23+((j*.17+1-a*.53)%1+1)%1*74
+  sparkle(180+Math.cos(th)*d,165+Math.sin(th)*d*.46,3.6,'#ffe49d')
+ }
+ spellRing(a,180,165,30,'#ffeab2')
+ heart(180,165,17+4*Math.sin(9*a),'#ff4279')
+ sparkle(174,157,5,'#fff')
+}
+const oddPlaces=[
+ ['ロゴに金の星',180,76,0],['左上に双子のハート',38,87,1],['右上に金の王冠',319,88,2],['左の風車に月',60,241,3],
+ ['右の風車に虹の星',301,240,4],['左に小さな音符',17,299,5],['右に小さな音符',342,373,5],['PUSHに小さな雪',180,564,6],
+ ['左下にマカロン',51,546,7],['右下に金の王冠',320,543,2],['ハンドルに三日月',309,594,3],['左ランプに雪',16,168,6],
+ ['右ランプにハート',343,212,1],['OUTに金の星',181,540,0],['設定に虹の星',27,580,4],['ヘソに金の王冠',180,455,2],
+ ['ステージに三日月',181,390,3],['左に虹の星',17,412,4],['右に金の星',343,469,0],['ロゴに音符',222,64,5],
+ ['PUSHにハート',196,574,1],['右上にマカロン',341,108,7]]
+clueNames.push(...oddPlaces.map(p=>p[0]))
+function oddLights(){
+ const n=show.anomaly
+ if(!(n>=9&&n<=30&&oddCue(n)))return
+ const [,x,y,key]=oddPlaces[n-9]
+ g.save();g.translate(x,y+1.3*Math.sin(clock*5))
+ switch(key){
+ case 0:teaStar(0,0,8,clock);break
+ case 1:heart(-3,-2,5,'#ff4c73');heart(4,2,4,'#ffe888');break
+ case 2:g.translate(0,8);g.scale(.66,.66);dessertCrown(true);break
+ case 3:dot(0,0,7,'#ffda65');dot(3,-2,6,'#732149');break
+ case 4:sparkle(0,0,10,foil(clock));break
+ case 5:label('♪',0,0,19,'#ffea80');break
+ case 6:for(let i=0;i<3;i++){g.rotate(Math.PI/3);line(-8,0,8,0,1.6,'#efffff');dot(6,0,2,'#bbfeff')}break
+ case 7:g.scale(.7,.7);previewCandy(3);break
+ }
+ g.restore()
+}
+function entryGlints(){
+ const age=clock-show.inFlash
+ if(!(age>=0&&age<.9)||mode!=='normal'||bonus||report)return
+ g.save();boardTransform()
+ for(const s of [-1,1])for(let j=0;j<12;j++){
+  const q=sat((age-.023*j)/.61),x=180+s*43*Math.sin(Math.PI*q)
+  if(q>0&&q<1)sparkle(x,451-q*118,6.6*Math.sin(q*Math.PI)*(1-j*.055),j%2?'#ffea96':'#fff')
+ }
+ g.restore()
+}
+function rememberRun(r){
+ if(!normalPlay||!r||r.checking||r.balls<=0||r.saved)return
+ r.saved=true
+ try{
+  const key='sweetsMagic.bestRun',last=Number(localStorage.getItem(key))||0
+  if(r.balls>last){localStorage.setItem(key,String(r.balls));r.best=true;playClip('glint',.53)}
+ }catch{}
+}
+function reviveFlourish(r,age){
+ for(let j=0;j<28;j++){
+  const a=j*2.4+age*.9,d=25+(age*71+j*38)%142
+  if(r.revival===2)sparkle(51+j*97%259,82+(j*47+age*71)%217,2+j%6,'#fff')
+  else if(r.revival===1)heart(180+Math.cos(a)*d,199+Math.sin(a)*d*.69,3+j%6,foil(age+j))
+  else teaStar(180+Math.cos(a)*d,205+Math.sin(a)*d*.65,2+j%7,age)
+ }
+ if(r.revival===2)spellRing(age,180,184,83,'#fff1b5')
+ else if(r.revival===1)spellRing(age,180,186,73,'#ffe8af')
+ else fanLines(age,180,180,.64,true)
+}
+function stockLights(b,v){
+ if(!b.award.vstock){concertStage(v,true);return}
+ scenery([6,3,8][b.cue]);rim(v,foil(v),1)
+ for(let j=0;j<24;j++){
+  const a=j*2.4+v*1.14,d=46+46*((j*.24+v*.48)%1)
+  const x=180+d*1.14*Math.cos(a),y=199+.9*d*Math.sin(a)
+  if(b.cue===1)heart(x,y,6,foil(v+j))
+  else if(b.cue===2)teaStar(x,y,6,a)
+  else sparkle(x,y,6,'#fff4aa')
+ }
+}
+function chocoChips(t,u){
+ if(!(t>=0&&t<.59))return
+ g.save();g.globalAlpha=1-ease(t/.59)
+ for(let j=0;j<14;j++){
+  const a=j*2.4,d=(90+26*(j%5))*t
+  toyAt(180+d*Math.cos(a),184+d*Math.sin(a)-t*80+225*t*t,u>=0?1.3:.91,a+t*10,()=>shell('M-5 -3 L5 -4 L2 5Z',j%2?'#713130':'#ca8051','#ffe2a0',1))
+ }
+ g.restore()
+}
+function chargeRays(t,q){
+ for(let j=0;j<35;j++){
+  let k=(t*1.16+j/35)%1,d=(1-k)*108,th=j%5*1.256+2.1*k+t
+  sparkle(180+Math.cos(th)*d,184+.6*Math.sin(th)*d,1.5+4*k*q,'#fff3bc')
+ }
+}
+function liveStars(cut){
+ const sync=songTrack?.part==='live'&&sound?songTrack.offset+Math.max(0,sound.currentTime-songTrack.begin):cut
+ const level=liveLevel(sync)
+ for(const s of [-1,1])for(let j=0;j<12;j++){
+  const y=257-((j*11+sync*39)%132)
+  sparkle(180+s*(115+7*Math.cos(y*.06+cut)),y,1+level*(j%3+2),'#fff2b9')
+ }
+}
+let specialMenu=false
+const attractions=[
+ ['次回予告','流れ星の夜と金のアーム'],
+ ['スイーツ群予告','しぃちゃんたちが横切ったら…'],
+ ['スイーツ決戦','連打・長押し・最後の一押し'],
+ ['ラストチャンス','RUSH 最後の１回'],
+ ['違和感を探せ！','大当たり後に答え合わせ'],
+ ['サンタしぃの奇跡','最後のマカロンに注目'],
+ ['星空ライブ','音に合わせて星がきらめくよ']]
+function drawHighlights(){
+ label('演出ピックアップ',180,68,19,cream)
+ for(let i=0;i<attractions.length;i++){
+  const y=95+59*i
+  box(49,y,262,53,13,gold(y,53))
+  box(51,y+2,258,49,11,grad(y,53,'#fffbf1','#ffe2e6'))
+  toyAt(76,y+26,.95,0,()=>previewCandy(i%6+1))
+  label(attractions[i][0],184,y+17,15,wine)
+  label(attractions[i][1],184,y+37,10.7,'#913658')
+  label('▶',291,y+25,12,'#ad2351')
+ }
+ label('◀　演出体験に戻る',180,531,13,cream)
+ drawLine(true)
+}
+function featureSample(i){
+ teaTab=festivalTab=false;rightMenu=i>=2&&i<=5
+ startSample([0,4,0,8,11,7,2][i])
+ if(i<2){
+  active=freezeSpin({...active,flair:i?.01:.19,heat:2,award:prize('normal',.4),challenge:ordinaryDraw(1,()=>.21,'final'),hit:true,digits:'7-7-7'})
+  wrapping[0]=rememberCandy(Object.freeze({born:clock,spin:active,rank:5}),.84)
+ }
+ if(i===3)rush=1
+ if(i===4)reserve[0]=freezeSpin({...reserve[0],flair:.554})
+ refreshNav()
+}
+
 const rushSignals=new WeakSet()
 function currentStyle(){return !normalPlay&&example>=8&&example<=12?example-8:tune.style}
 function quietRush(){return inShow()&&show.style===5}
@@ -4594,7 +4956,7 @@ function rushHint(r){
  return [0,1,4].includes(currentStyle())&&forecastEnabled(r.hint)?r.hint:0
 }
 function liveLevel(time){
- const src=songTrack?.part==='rush'&&songTrack.src,b=src?.buffer
+ const src=['rush','live'].includes(songTrack?.part)&&songTrack.src,b=src?.buffer
  if(!b)return .46+.34*Math.sin(time*6)
  if(src.loop&&src.loopEnd>src.loopStart&&time>=src.loopEnd)
   time=src.loopStart+(time-src.loopStart)%(src.loopEnd-src.loopStart)
@@ -4692,6 +5054,7 @@ function customPanel(){
 function resetShow(){
  Object.assign(show,{style:0,taps:0,last:-20,encore:0,room:0,change:-90,zone:0,zoneAt:-99,owner:null,mark:null,ticket:null,toast:null})
  show.bell=-99;show.clue=null;pickDrag=null
+ show.inFlash=-10;show.anomaly=0
 }
 resetShow()
 function stageCues(hit,kind,fast,duel,rng){
@@ -4721,7 +5084,7 @@ function updateZone(){
  if(show.zone){show.zoneAt=clock;prepareChallenge();playClip('glint',.42);if(show.zone===3)say('R2',.18)}
 }
 function oddIndex(r){
- const id=1+Math.floor((r.flair||0)*8)
+ const id=1+Math.floor((r.flair||0)*30)
  if(id===4&&(!volume||!tune.music||!songTrack)||id===5&&(!volume||!tune.fx||!tune.chime))return 1
  return id
 }
@@ -4782,7 +5145,7 @@ function showExtra(pressed){
 function awardTick(){
  const b=bonus,age=clock-winningAt
  if(b.shown<=b.set*500&&b.set<b.award.sets&&b.round===b.max){
-  if(b.promptAt<0){b.promptAt=clock;playClip('ask',.44)}
+  if(b.promptAt<0){b.promptAt=clock;playClip('ask',.44);if(b.award.vstock)playClip(['build','glint','fall'][b.cue],.32,0,.78)}
   if(clock-b.promptAt>=4)showExtra(false)
  }
  if(b.mark&&clock-b.lastMark>b.mark.len)b.mark=null
@@ -4799,12 +5162,12 @@ function awardLCD(){
  g.save();panel();g.clip()
  if(awardPrompt()){
   const v=clock-b.promptAt
-  concertStage(v,true);nightVeil('#24041f',.45)
-  ribbonText(b.award.vstock?'V-STOCK 解放！':'まだ続く…？',125,21,true)
+  stockLights(b,v);nightVeil('#24041f',.45)
+  ribbonText(b.award.vstock?['V-STOCK 解放！','ハートを開いて！','星に願いを！'][b.cue]:'まだ続く…？',125,21,true)
   pushGem(180,201,1.29+.07*Math.sin(8*v),true,false,pushProgress(8))
   plaque('押して！',263,110,14)
  }else if(u<2.3){
-  concertStage(u,true);rim(u,foil(u),1);shower()
+  stockLights(b,u);rim(u,foil(u),1);shower()
   fanLines(u,180,201,.67)
   prismTitle('＋ 500 玉',180,145,29)
   countText(b.shown.toLocaleString('en-US'),180,216,51,177)
@@ -4947,7 +5310,7 @@ function rushLCD(r,t,p,ns){
  const lt=mode==='lt',v=clock-enteredAt,style=show.style,a=t-rightAt(r),sp=p.reach&&r.kind>=3
  const name=showNames[style]
  const beat=songTrack?.part==='rush'?songTrack.offset+Math.max(0,sound.currentTime-songTrack.begin):v
- concertStage(style===1?beat:v,lt)
+ rushBackdrop(style,lt,v,beat)
  if(style===5){
   nightVeil('#1d0d36',.38)
   placard('サイレント　残り '+rush,180,109,147,'#39224c',12)
@@ -4980,19 +5343,19 @@ function rushLCD(r,t,p,ns){
  }
  const tone=lt?'#8b2755':'#065778'
  
- const band=(sp&&[0,1,4,6].includes(style)||style===2&&show.fired)&&!p.end
+ const band=(rush===1&&p.reach&&[0,1,6].includes(style)||sp&&[0,1,4,6].includes(style)||style===2&&show.fired)&&!p.end
  let title=lt?'SWEETS LIVE':'SWEETS RUSH'
  if(rush<=3)title=rush===1?'LAST CHANCE':'あと '+rush+' 回'
- if(p.reach&&!sp&&style===0)title='リーチ！'
+ if(rush!==1&&p.reach&&!sp&&style===0)title='リーチ！'
  if(!p.end&&!band&&!(style===2&&show.fired)){
   placard(title,174,106,137,tone,12.6)
   if(!(style===6&&rushLamp())&&(!p.reach||style!==0))label(name+'　残り '+rush,180,128,10.8,'#fff')
  }
  if(rushLamp()&&!p.end&&!band&&style===6)placard('先バレ！',180,129,109,'#ba0832',12)
- if(style===0&&rush<=3&&!p.reach&&!p.end){for(let k=0;k<3;k++)heart(165+k*15,282,5,k<rush?'#ff4676':'#783252')}
+
  if(band){
   const col=r.heat===2?'#b46006':r.heat?'#bf1837':tone
-  if(style===0){
+  if(rush===1&&[0,1,6].includes(style))lastMagic(a,col);else if(style===0){
    const cap=r.heat===2?'ゴールドパーティー':r.heat?'チャンス！':'スイーツをそろえて！'
    placard(cap,180,109,150,col)
    for(let j=-1;j<=1;j++){
@@ -5098,7 +5461,7 @@ function zoneOverlay(){
  }else if(z===2){
   g.save();g.globalAlpha=.77;spellRing(age*.73,180,188,113,'#ffd881');g.restore()
  }else if(age<1.52){
-  shiiShot(arts[0],age,'zone','#ffc467',windowFade(age,0,1.52,.24))
+  g.save();const h=windowFade(age,0,1.52,.24)*134;g.beginPath();g.rect(30,154-h/2,300,h);g.clip();portraitScene(arts[0],154,448+30*age);g.restore()
  }
  if(!teaIntro()&&!(active.chain>1)){
   placard(zones[z],180,110,139,c,13)
@@ -5108,27 +5471,27 @@ function zoneOverlay(){
 function normalCues(r,t,p){
  if(!p.reach&&!p.end)zoneOverlay()
  if(r.kind<3||t<rightAt(r)||p.end)return
- if(t>4.85&&t<6.57){
+ if(!edition(r)&&t>4.85&&t<6.57){
   const col=r.heat===2?'#b85a0b':r.heat?'#c30840':'#68375a'
   const caps=['スイーツタワー','マカロンクレーン','いちごパフェ','スイーツキャッチ']
   const i=['tower','claw','parfait','catch'].indexOf(r.route)
   placard(i<0?'星降るティータイム':caps[i],180,116,148,col,13.5)
  }
  const a=t-12.74
- if(a>0&&a<1.08&&t-spDropAt(r)>2.09){
-  const im=r.heat===2?santaPhoto:r.heat?resultPhoto:arts[0]
-  shiiShot(im,a,'reach',r.heat===2?'#ffce44':r.heat?'#e42d44':'#fff6ed',windowFade(a,0,1.08,.21))
+ if(r.heat&&a>0&&a<1.08&&t-spDropAt(r)>2.09){
+  g.save();const h=windowFade(a,0,1.08,.19)*130;g.beginPath();g.rect(30,153-h/2,300,h);g.clip()
+  portraitScene(r.heat===2?santaPhoto:resultPhoto,153,336+25*a);g.restore()
  }
 }
 function extraLights(){
  if(demoTime<0||complete)return
  const lt=mode==='lt'&&!report
- if((lt||series?.hits>=15)&&!showingLT()&&!blackout(active)){
+ if((lt||series?.hits>=3)&&!showingLT()&&!blackout(active)){
   const hue=clock*75
   for(const x of [15,345])for(let j=0;j<17;j++){
    const y=104+25*j
    dot(x,y,3.5,'#9f5b36')
-   dot(x,y,2.75,series?.hits>=15?'#ffde63':'hsl('+((hue+17*j)%360)+' 95% 74%)')
+   dot(x,y,2.75,series?.hits>=20?foil(clock+j*.06):series?.hits>=10?'#ffde63':!lt&&series?.hits<5?'#ff8db5':'hsl('+((hue+17*j)%360)+' 95% 74%)')
    dot(x-.4,y-.6,1.25,'#fff9ec')
   }
  }
@@ -5145,6 +5508,7 @@ function extraLights(){
  if(oddCue(6)){g.save();g.translate(155,353);g.scale(.62,.62);dessertCrown(true);g.restore()}
  if(oddCue(7)){dot(180,591,35,'#ffe89355');sparkle(198,574,6)}
  if(oddCue(8)){heart(340,530,7,'#ff1870');sparkle(340,529,4)}
+ oddLights();entryGlints()
 }
 
 function teaIntro(){return !!active?.chain&&teaTick<(active.chain-1)*1200}
@@ -5333,7 +5697,7 @@ function teaScene(r,t){
  g.save();teaSky(t)
  if(lit){flare(180,179,144,'#ffeb94');rays(180,190,t);fanLines(t,180,188,.77)}
  let title=t<15.38?'星降るティータイム':t<20?'星を３つ集めよう！':t<21.2?'あとひとつ！':''
- if(title)ribbonText(title,110,17,true)
+ if(title&&!(bonusCue(r)&&t>=19.4&&t<20.95))ribbonText(title,110,17,true)
  let impact=0
  for(let at of [16.1,19.4,finish]){
   let a=t-at
@@ -5341,6 +5705,7 @@ function teaScene(r,t){
  }
  let zoom=.98+.11*impact+.055*ease((t-20)/2)
  teaCup(cx,cy+impact*4,t,count,zoom)
+ if(bonusCue(r)&&t>=19.4&&t<=21.3){teaStar(cx,cy-34,10+3*Math.cos(t*7),t*2);sparkle(cx+9,cy-39,5,'#fff')}
  for(let i=0;i<2;i++){
   const at=[16.1,19.4][i],side=i?-1:1
   const dest=180+42*Math.sin((at-13.55)*1.56)
@@ -5599,7 +5964,7 @@ function lcd(){
  if(inShow()){rushLCD(r,t,p,ns);g.restore();return}
  if(!p.tier)normalRoom();else backdrop(t,p.tier)
  if(p.tier>=2||rush){g.save();g.globalAlpha=.36;rays(180,228,t*.32);g.restore()}
- const flashShot=active&&!r.fast&&r.kind>=3&&!p.end&&t-spDropAt(r)>2.09?windowFade(t,12.74,13.82,.21):0
+ const flashShot=active&&r.heat&&!r.fast&&r.kind>=3&&!p.end&&t-spDropAt(r)>2.09?windowFade(t,12.74,13.82,.21):0
  if(!flashShot&&!(r.kind===4&&!r.fast&&t>=24&&t<26.2)&&p.tier>=3&&(r.fast?t>=r.seconds*.49+2.11/2.1:t>=13)&&!(p.tier===5&&!r.fast)&&!isArcade(r)&&(p.tier===5||r.fast||t<13.35||t>r.seconds-1.55||p.tier===4&&t<26.2))candyScene(t,p.tier)
  let title=p.end?(r.hit?'大当たり！':''):p.reach?((r.fast?t<r.seconds*.54:t<5)?'リーチ！':['','リーチ！','ロングリーチ','SPリーチ','SPSPリーチ','星空ライブ'][p.tier]):''
  if(!active&&r.hit)title=rush?'SWEETS RUSH':'通常時'
@@ -5637,6 +6002,7 @@ function lcd(){
  if(active)eventLayer(r,t,p)
  if(active&&!(r.kind===4&&!r.fast&&t>=24&&t<26.2))heatFX(r,t,p,layout)
  if(active)normalCues(r,t,p)
+ if(active)sweetPrelude(r,t,p)
  if(gold7)sevenGlow(age7,r.fast?.9:1.72,!r.fast)
  g.restore()
 }
@@ -5820,6 +6186,7 @@ function draw(){
  verdictPrompt()
  promptFX()
  pressFX()
+ releaseCurtain()
  for(let a of walls){
   const clear=a[1]<340&&a[0]>32&&a[0]<328
   line(...a,clear?3:3.6,clear?'#fffcea20':'#c47b45');line(...a,clear?.85:1.8,clear?'#ffedbc62':'#ffeab0')
@@ -6047,6 +6414,7 @@ function returnMenu(){
  refreshNav()
 }
 function openNormalPlay(initial=false){
+ specialMenu=false
  startSample(0,initial,true)
 }
 const laneButtons=document.getElementById('lanes'),aimL=document.getElementById('aimL'),aimR=document.getElementById('aimR')
@@ -6411,6 +6779,7 @@ cv.onpointerdown=e=>{
  if(normalPlay){tapGame(e);return}
  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*360/b.width,y=(e.clientY-b.top)*644/b.height
  if(demoTime<0){
+  if(specialMenu){if(y>=95&&y<508&&x>49&&x<311)featureSample(Math.floor((y-95)/59));else if(y>=510&&y<=554){specialMenu=false;teaTab=festivalTab=rightMenu=false}return}
   if(Math.hypot(x-180,y-591)<38){idleButton();return}
   if(Math.hypot(x-307,y-597)<40){openNormalPlay();tapGame(e);return}
   if(Math.hypot(x-27,y-598)<23){tapGame(e);return}
@@ -6426,6 +6795,7 @@ cv.onpointerdown=e=>{
    return
   }
   if(!teaTab&&rightMenu&&x>=53&&x<=307&&y>=515&&y<=547){startSample(7);refreshNav();return}
+  if(!rightMenu&&!teaTab&&x>=53&&x<=307&&y>=515&&y<549){specialMenu=true;return}
   if(teaTab&&x>=53&&x<=307&&y>=365&&y<=465){
    const z=Math.min(3,1+Math.floor((x-53)/85))
    startSample(0)
@@ -6477,6 +6847,7 @@ function sampleFrame(now){
   box(0,0,360,556,0,'#28091b8b')
   box(32,36,296,517,22,gold(36,517))
   box(35,39,290,511,20,grad(39,511,'#aa2452','#62133b','#3b1032'))
+  if(specialMenu){drawHighlights();requestAnimationFrame(sampleFrame);return}
   for(let j=0;j<4;j++){
    const on=(teaTab?0:festivalTab?3:rightMenu?2:1)===j,x=51+j*65
    box(x,48,63,42,11,on?gold(59,42):'#621436')
@@ -6527,7 +6898,7 @@ function sampleFrame(now){
    box(53,515,254,32,14,gold(515,32))
    box(55,517,250,28,12,grad(517,28,'#fff9de','#ffd4e1'))
    label('残保留で復活　▶',180,531,14,wine)
-  }else if(!teaTab)label('演出体験のSP・SPSPは当たり50％',180,527,12,cream)
+  }else if(!teaTab){box(55,517,250,28,12,grad(517,28,'#fff9de','#ffd4e1'));label('演出ピックアップ　▶',180,531,14,wine)}
   drawLine(true)
  }
  requestAnimationFrame(sampleFrame)
@@ -6535,6 +6906,6 @@ function sampleFrame(now){
 let waitForRushTap=location.hash==='#rush-custom'
 if(waitForRushTap){
  teaTab=false;rightMenu=festivalTab=true;startSample(15,true);refreshNav()
-}else openNormalPlay(true)
+}else if(location.hash==='#highlights'){openNormalPlay(true);returnMenu();specialMenu=true}else openNormalPlay(true)
 sampleFrame(prev)
 </script></html>
