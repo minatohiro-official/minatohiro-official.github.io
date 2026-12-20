@@ -495,13 +495,18 @@ function candyCue(item,key,limit,feint=false){
   if(feint||state.level>0&&limit>=2)state.tease=clock
   return
  }
+ const prior=state.flight
+ const lift=prior?liftHeight(prior):0
+ const left=active===item.spin?remaining/240:Infinity
+ const span=Math.min(1.56,left-.12)
+ state.flight=span>.45&&!blackout(active)?{at:clock,span,lift,from:state.level,slot:wrapping.indexOf(item)}:null
  state.level++
  state.changed=clock
  if(state.level===6){
   if(confirmChime(item.spin))rainbowAt=clock
  }else{
-  playClip('glint',state.level===1?.22:state.level>=4?.48:.35,.14,.65)
-  if(state.level>=4)playClip('round',.25,.21,.43)
+  playClip('glint',state.level===1?.22:state.level>=4?.48:.35,.30,.65)
+  if(state.level>=4)playClip('round',.25,.38,.43)
  }
 }
 function holdPrompt(){
@@ -514,7 +519,7 @@ function holdPrompt(){
 function offerCandy(item,key,feint){
  const state=reveals.get(item)
  if(!state?.enabled||state.events.has(key)||state.prompt||holdPrompt())return
- state.prompt={key,feint,owner:active,end:clock+2.4}
+ state.prompt={key,feint,owner:active,end:clock+showTime.candy}
 }
 function resolveCandy(item){
  const state=reveals.get(item),p=state?.prompt
@@ -545,7 +550,7 @@ function showForecast(){
   if(queued===item)continue
   // Only blue can be seen while another spin is being played.
   const age=clock-queued.born
-  if(age>=.8&&age<.85&&!kind&&remaining>760&&!teaIntro()&&
+  if(age>=.8&&age<.85&&!kind&&remaining>(showTime.candy+1)*240&&!teaIntro()&&
      (queued.rank>=2||q.style<.012))offerCandy(queued,'waiting',!queued.rank||q.style<.15)
   if(!q.prompt&&age>=1.6&&queued.rank&&!q.events.has('waiting'))candyCue(queued,'waiting',1)
  }
@@ -553,8 +558,8 @@ function showForecast(){
  if(!kind){
   if(active.seconds>3&&t>=.85&&t<.9&&(item.rank===2||!item.rank&&state.style<.012))
    offerCandy(item,'short',!item.rank||state.style<.18)
-  if(item.rank&&t>=(active.seconds===3?.65:1.25)&&!state.level)candyCue(item,'first',1)
-  if(t>=active.seconds-.86&&state.level<item.rank)candyCue(item,'stop',2)
+  if(item.rank&&t>=(active.seconds===3?.65:1.25)&&!state.level&&!state.prompt&&!state.events.has('short'))candyCue(item,'first',1)
+  if(t>=active.seconds-.86&&state.level<item.rank&&revealAge(item)>.95)candyCue(item,'stop',2)
   return
  }
  if(clock-turnAt>=1.05&&!state.level&&item.rank)candyCue(item,'first',1)
@@ -657,6 +662,7 @@ function noteSugar(x,grade,elapsed){
  g.restore()
 }
 function previewTrail(){
+ if(report)return
  if(!holds||rightPlay())return
  for(let i=0;i<holds;i++){
   const item=wrapping[i]
@@ -682,7 +688,7 @@ function previewTrail(){
    }
   }
   if(!j)continue
-  const age=j===6?clock-rainbowAt:revealAge(item),c=holdColors[j][1]
+  const age=revealAge(item),c=holdColors[j][1]
   if(age<.83){
    g.save();g.globalAlpha=1-sat((age-.37)/.46)
    const q=ease(age/.28)
@@ -793,6 +799,7 @@ function drawSweets(){
  const age=stamped?revealAge(wrapping[0]):clock-hotAt
  const tier=active?(stamped?previewColor(wrapping[0]):hotGrade):0
  const lit=active&&open>.4,bright=tier>=3
+ const airborne=stamped&&inFlight(wrapping[0])
  const candyColor=holdColors[stamped?tier:fastPalette[tier]][1]
  const hue=tier===(stamped?6:5)?foil(clock):candyColor
  g.save();g.translate(180,Y-1.3);g.scale(.87,.96);g.translate(-180,0)
@@ -809,7 +816,7 @@ function drawSweets(){
   dot(x,0,r-1.04,grad(-10,20,'#261022','#5f233f'))
   if(i===0&&active){
    dot(x,0,r+.9,gold(-15,30));dot(x,0,r-.45,hue);dot(x,0,r-1.75,'#501128')
-   if(lit)flare(x,0,16,candyColor+'83')
+   if(lit&&!airborne)flare(x,0,16,candyColor+'83')
    const rot=clock*2.2
    for(let j=0;j<2;j++){
     const a=rot+Math.PI*j
@@ -823,14 +830,20 @@ function drawSweets(){
  }
  for(let i=0;i<holds;i++){
   const item=wrapping[i],born=item?.born??item??clock-2
-  const grade=previewColor(item),ageAtColor=grade===6?clock-rainbowAt:grade?revealAge(item):10
+  const grade=previewColor(item),ageAtColor=grade?revealAge(item):10
   let a=clock-born,z=sat(a/.36),arr=1-(1-z)**3
   let x=X[i]+(born<shiftAt&&i<3?(X[i+1]-X[i])*slide:0)
   let y=5.8*(1-arr)-2.6*Math.sin(z*Math.PI)-2.4*slide*(1-slide)
   const focus=i===0&&!!active
   const tease=(clock-(reveals.get(item)?.tease??-100))/.84
   if(tease>=0&&tease<1)y-=4*Math.sin(tease*Math.PI)*Math.sin(tease*Math.PI*3)
-  if(grade)noteSugar(x,grade,ageAtColor)
+  if(grade&&!inFlight(item))noteSugar(x,grade,ageAtColor)
+  // The seat ring stays lit, but the only sweet moves with its ticket.
+  const flight=reveals.get(item)?.flight
+  if(inFlight(item)){
+   flyingSweet(item,flight,x,y,focus,grade,ageAtColor)
+   continue
+  }
   g.save();g.translate(x,y)
   if(grade&&ageAtColor<.46){const punch=1+.46*Math.sin(Math.PI*ageAtColor/.46);g.scale(punch,punch)}
   if(a<.56){
@@ -890,7 +903,7 @@ let firstLtAwardPending=false
 // A run starts with the first normal hit. V-STOCK and extra sets in the
 // same award contribute their actual payout but never another hit.
 let series=null,report=null,idleSince=0,idleCalled=false,goodbyeIndex=0
-const reportSeconds=9
+const reportSeconds=12
 function makeReport(){
  report={lt:mode==='lt',hits:series?.hits||0,balls:series?.balls||0,at:clock,owner:enteredAt,stamped:false,spoken:false,end:clock+reportSeconds}
  playClip('round',.42,0,.58)
@@ -906,11 +919,11 @@ function beginLastHolds(){
  makeReport()
  // Select only the artwork. GO tickets and their awards are already locked.
  report.santa=reserve.some(ticket=>ticket.hit)&&((!normalPlay&&example===7)||Math.random()<.5)
- Object.assign(report,{checking:true,size:reserve.length,checked:0,next:clock+2.75})
+ Object.assign(report,{checking:true,size:reserve.length,checked:0,next:clock+3.65})
 }
 function revealLastHold(r){
  if(r.winner){
-  if(clock-r.revivedAt>=3.1){pendingV=r.winner;report=null}
+  if(clock-r.revivedAt>=4.35){pendingV=r.winner;report=null}
   return
  }
  if(clock<r.next)return
@@ -923,7 +936,7 @@ function revealLastHold(r){
   return
  }
  playClip('stop',.26)
- if(reserve.length){r.next=clock+1.12;return}
+ if(reserve.length){r.next=clock+1.68;return}
  r.checking=false
  enterMode('normal')
 }
@@ -1176,6 +1189,65 @@ function acceptPocket(r,b){
   }
  }
 }
+const showTime=Object.freeze({candy:4,sp:6,normal:7,rush:6,duel:8,stock:6,chainDivider:7})
+let paceOwner=null,paceCarry=0
+// Rates are hundredths of a logical cue tick per physics tick. Every cue is fired exactly once.
+function sceneRate(r,n){
+ const t=n/240
+ if(r.kind===5)return 100 // preserve song sync
+ if(r.route==='final'){
+  if(n<540)return 85
+  if(n<1740)return 67
+  if(n<2064)return 78
+  if(n<3384)return n<2691?100:56 // snow cue plays at its original length
+  if(t<15.6)return 100
+  if(t<20.6)return 85
+  if(t<22.37)return 78
+  if(t<22.7)return 48
+  return 78
+ }
+ if(r.fast){
+  if(!r.kind)return rush===1?82:100
+  if(remaining<=132)return 58
+  if(verdict?.spin===r&&!verdict.open)return 60
+  if(show.style===4&&r.kind>=3&&n>=Math.round(rightAt(r)*240)&&remaining>310&&show.taps<6)return 38
+  return rush<=3?76:85
+ }
+ if(!show.zone&&t<2.45){const intro=overture(r);if(intro==='next'||intro==='parade')return 70}
+ if(!r.kind)return 100
+ if(remaining<=132)return 40
+ if(verdict?.spin===r&&!verdict.open&&clock-verdict.released<1.05)return 58
+ if(r.kind<3)return t<4.6?86:91
+ if(n>=1596&&n<2556)return spTrigger.has(r)?96:400/showTime.sp
+ if(t<6.65)return t>=4.82?66:84
+ if(t<12.74)return 93
+ if(t<13)return 67
+ if(t<15.2||isArcade(r)&&t>=18.28&&t<25.08||r.kind===4&&t>=24&&t<26.31)return 100
+ if(teaRoute(r)&&t>=24.65)return 79
+ if(remaining<=785)return 76
+ return 83
+}
+function cueTickDue(){
+ if(!active||teaIntro())return true
+ if(paceOwner!==active){paceOwner=active;paceCarry=0}
+ paceCarry+=sceneRate(active,active.seconds*240-remaining)
+ if(paceCarry<100-1e-7)return false
+ paceCarry-=100
+ return true
+}
+function chargeTick(){
+ if(active?.route!=='final'||!magic)return
+ const n=active.seconds*240-remaining,m=magic
+ if(n>=2064&&n<3384&&m.inputs.size&&m.energy<720){
+  m.energy++
+  if(m.energy%144===0)playClip('pocket',.38)
+  if(m.energy===720){m.fullAt=clock;playClip('glint',.65)}
+ }else if(n>=3384)m.inputs.clear()
+}
+function magicRemaining(w){
+ const n=active.seconds*240-remaining
+ return w===3?(1740-n)/240/.67:(Math.max(0,2691-n)+(3384-Math.max(n,2691))/.56)/240
+}
 function step(){
  if(complete)return
  clock+=dt
@@ -1191,12 +1263,14 @@ function step(){
  }
  refillIfEmpty()
  showForecast()
- showTick()
- if(teaIntro()){teaRun();return}
+ if(teaIntro()){showTick();teaRun();return}
  if(verdictOpen()){
-  if(clock-verdict.at<verdict.limit)return
+  if(clock-verdict.at+1e-7<verdict.limit)return
   releaseVerdict(false)
  }
+ chargeTick()
+ if(!cueTickDue())return
+ showTick()
  advance();magicTick();updateSweetness();questChime();cue();impact();fxSound();talk();armVerdict();watchBreak()
  if(active&&!teaIntro())productionTick(active,active.seconds*240-remaining)
 }
@@ -2235,9 +2309,9 @@ function roundPanel(){
  g.translate(0,-17)
  if(split)candyTitle('BONUS',180,123,26,clock-winningAt,candyStyle.honey)
  else ribbonText(a.vstock?'V-STOCK 解放！':stageName(a.next)+' へ',131,17,true)
- plaque(split?'500 玉 ＋ V-STOCK':goal.toLocaleString('en-US')+' 玉 BONUS',161,166,15)
+ plaque(split?'500玉 ＋ V-STOCK':goal.toLocaleString('en-US')+'玉 BONUS',161,166,15)
  g.drawImage(symbols[b.digit-1],96,181,60,60)
- ribbonTextAt(b.earned.toLocaleString('en-US')+' 玉',214,204,21)
+ ribbonTextAt(b.earned.toLocaleString('en-US')+'玉',214,204,21)
  label('払い出し',214,230,11,wine)
  plaque((split?'V-STOCK':'SET '+b.set)+'   '+b.round+' / '+b.max+' R',258,159,13)
  label((upperRound()?'右上':'右下')+'  '+b.paid+' / '+capacity()+' 入賞　残り '+Math.ceil(b.ticks/240)+'秒',180,287,11,white)
@@ -2275,23 +2349,23 @@ function modeScreen(){
 function lowerDisplay(){
  if(report){resultFooter(report);return}
  if(!rightPlay()){drawSweets();if(teaRoute(active))teaCue(teaIntro()?Math.min(12.5,teaTick/240):active.chain>1?Math.max(2,active.seconds-remaining/240):active.seconds-remaining/240);return}
- if(showingLT()){plaque('右打ち ▶　払出 '+bonus.earned+' 玉',329,148,11);return}
+ if(showingLT()){plaque('右打ち ▶　払出 '+bonus.earned+'玉',329,148,11);return}
  if(bonus){
-  if(bonus.answer&&clock-winningAt<3.4){
+  if(bonus.answer&&clock-winningAt<4.5){
    placard('正解　'+clueNames[bonus.answer],180,267,185,'#730d42',11.5)
   }
   if(pickerReady()){
    const p=bonus.picker
    if(!p.closed){
-    plaque('右打ち ▶  '+bonus.earned+' 玉   '+bonus.round+' / '+bonus.max+' R',329,159,11.5)
+    plaque('右打ち ▶  '+bonus.earned+'玉   '+bonus.round+' / '+bonus.max+' R',329,159,11.5)
    }else{
     const fresh=clock-p.at<1.75
     placard(fresh?showNames[tune.style]+' に決定！':'右打ち ▶　モード変更',180,329,160,fresh?'#bf1544':'#591538',11.4)
    }
    return
   }
-  const showPaid=!!bonus.mark||awardPrompt()||clock-bonus.revealAt<2.3||subtitleOn()&&clock-winningAt<(previous?.kind===5?7.44:6.6)
-  plaque(showPaid?'右打ち ▶  '+bonus.earned+' 玉  '+bonus.round+' / '+bonus.max+' R':'右打ち  ▶▶',329,showPaid?151:116,showPaid?11:13)
+  const showPaid=!!bonus.mark||awardPrompt()||clock-bonus.revealAt<2.3||subtitleOn()&&clock-winningAt<(previous?.kind===5?8.64:7.8)
+  plaque(showPaid?'右打ち ▶  '+bonus.earned+'玉  '+bonus.round+' / '+bonus.max+' R':'右打ち  ▶▶',329,showPaid?151:116,showPaid?11:13)
   return
  }
  if(!pendingV&&mode==='final'){magicFooter();return}
@@ -2452,7 +2526,7 @@ function armVerdict(){
  const duel=r.route==='final'
  const at=duel?22.37:teaRoute(r)?24.65:r.seconds-1.18
  if(remaining!==Math.round((r.seconds-at)*240))return
- verdict={spin:r,open:true,at:clock,limit:duel?5:r.fast?3:4}
+ verdict={spin:r,open:true,at:clock,limit:duel?showTime.duel:r.fast?showTime.rush:showTime.normal}
  playClip('ask',.56,0,.87)
 }
 function releaseVerdict(manual){
@@ -2494,8 +2568,12 @@ function verdictPrompt(){
  g.restore()
  g.save();panel();g.clip()
  ribbonText('押して！',128,29,true)
- box(125,265,110,8,4,'#4c1633');box(127,267,106*f,4,2,gold(267,4))
- sparkle(127+106*f,269,3+2*beat)
+ box(119,257,122,9,4,'#4c1633');box(121,259,118*f,5,2,gold(259,5))
+ sparkle(121+118*f,261,3+2*beat)
+ if(active.route!=='final'){
+  box(146,267,68,14,7,'#420e2fef')
+  label('残り '+Math.max(1,Math.ceil(f*verdict.limit-1e-7))+' 秒',180,274,10.5,'#fff4d2')
+ }
  g.restore()
 }
 
@@ -2582,34 +2660,40 @@ function jewelBurst(x,y,u,r,c,count){
  }
  g.restore()
 }
-function candyFlightFX(){
- if(!holds||rightPlay()||blackout(active))return
- for(let i=0;i<wrapping.length;i++){
-  const item=wrapping[i],level=previewColor(item),a=revealAge(item)
-  if(!level||a<0||a>=1.06)continue
-  const x=[156,182,205,229][i],col=holdColors[level][1],hot=level>=4
-  const rise=ease(a/.29),back=ease((a-.70)/.36),q=rise-back
-  const X=x+(i?8:24)*q,Y=330-(i?48:66)*q-(subtitleOn()?(i?34:26)*q:0)
-  g.save();panel();g.clip()
-  for(let k=0;k<10;k++){
-   const v=(k*.13+a*1.9)%1,ang=6*a+k*2.4
-   sparkle(x+(X-x)*v+Math.sin(ang)*(7+13*v),330+(Y-330)*v,(1+v*2)*q,k%2?col:'#fff7c4')
-  }
-  g.globalAlpha=.86*q
-  flare(X,Y,hot?72:58,col)
-  for(let j=0;j<2;j++){
-   g.beginPath();g.arc(X,Y,(i?21:29)+6*j+3*Math.sin(a*7),0,7)
-   g.strokeStyle=j?'#fffbce':col;g.lineWidth=j?1.6:5;g.stroke()
-  }
-  g.globalAlpha=1
-  jewelBurst(X,Y,(a-.17)/.8,i?46:hot?101:76,col,hot?34:21)
-  g.translate(X,Y)
-  const z=1+(i?.85:hot?1.84:1.46)*q+.24*Math.sin(Math.PI*rise)
-  g.scale(z,z);g.rotate(.18*Math.sin(a*10)*q)
-  previewCandy(level,item.berry)
-  sparkle(-10+18*ease((a-.28)/.38),-6,4*q)
-  g.restore()
+function inFlight(item){
+ const flight=reveals.get(item)?.flight
+ return !!flight&&clock>=flight.at&&clock-flight.at<flight.span&&!blackout(active)
+}
+function liftHeight(f){
+ const u=sat((clock-f.at)/f.span)
+ return (f.lift+(1-f.lift)*ease(u/.29))*(1-ease((u-.67)/.33))
+}
+function flyingSweet(item,f,x,y,focus,level,age){
+ // The parent is the moving tray, including its slide when a hold is consumed.
+ const u=age/f.span,q=liftHeight(f),col=holdColors[level][1],hot=level>=4
+ const X=x+(f.slot===0?26:0)*q,Y=y-(f.slot===0?94:86)*q
+ const target=f.slot===0?(hot?2.85:2.44):1.87
+ const base=focus?1:.92,scale=base+(target-base)*q
+ g.save()
+ for(let k=0;k<10;k++){
+  const v=(k*.13+u*2.35)%1,ang=5*age+k*2.4
+  sparkle(x+(X-x)*v+Math.sin(ang)*(6+10*v),y+(Y-y)*v,(1+v*2)*q,k%2?col:'#fff7c4')
  }
+ g.globalAlpha=.87*q
+ flare(X,Y,hot?70:54,col)
+ for(let j=0;j<2;j++){
+  g.beginPath();g.arc(X,Y,scale*12+j*5+1.6*Math.sin(age*6),0,7)
+  g.strokeStyle=j?'#fffbce':col;g.lineWidth=j?1.6:3.5;g.stroke()
+ }
+ g.globalAlpha=1
+ jewelBurst(X,Y,(u-.24)/.63,f.slot?42:hot?91:70,col,hot?32:20)
+ g.translate(X,Y)
+ const flip=Math.exp(-(((u-.25)/.044)**2))
+ g.scale(scale*(1-.52*flip),scale*(1+.08*flip))
+ g.rotate(.13*Math.sin(u*Math.PI*3)*q)
+ previewCandy(u<.25?f.from:level,item.berry)
+ sparkle(-10+18*ease((u-.28)/.36),-6,4*q)
+ g.restore()
 }
 function visibleHeat(r,t,p){
  if(quietRush())return 0
@@ -2654,7 +2738,7 @@ function lightState(){
  if(!active||bonus||s.dark||s.rainbow||s.hit||s.film||blackout(active)||clock-bellAt<3.85)return s
  const staged=productionLight();if(staged)return staged
  const a=clock-pushedAt
- const item=wrapping.find(el=>revealAge(el)<1.06)
+ const item=wrapping.find(el=>revealAge(el)<1.56)
  const t=active.seconds-remaining/240,h=teaIntro()?0:visibleHeat(active,t,phase(active,t))
  if(!item&&!h&&a>=.72)return s
  const grade=previewColor(item)
@@ -2882,11 +2966,7 @@ function magicTick(){
  const m=magic
  if(active?.route!=='final'){if(m)m.inputs.clear();return}
  const n=active.seconds*240-remaining
- if(n>=2064&&n<3384&&m.inputs.size&&m.energy<720){
-  m.energy++
-  if(m.energy%144===0)playClip('pocket',.38)
-  if(m.energy===720){m.fullAt=clock;playClip('glint',.65)}
- }else if(n>=3384)m.inputs.clear()
+ if(n>=3384)m.inputs.clear()
  if(n===1){say('3');playClip('build',.23,0,1.12)}
  if(active.shiiChance&&n===148)playClip('glint',.46,0,.81)
  if(n===492||n===2016)playClip('ask',.46)
@@ -3233,24 +3313,21 @@ function moneyShow(t){
   const v=1-ease(u/.5)
   let text=(v>0?String(Math.floor(goal*(1-v))):goal.toLocaleString('en-US'))
   g.save();g.translate(180,198);g.scale(1+.13*Math.sin(Math.PI*sat((u-.5)*3)),1+.13*Math.sin(Math.PI*sat((u-.5)*3)))
-  prismTitle(text,0,0,52);g.restore()
-  if(a.vstock)ribbonText('玉 ＋ 追加ボーナス',251,19,true)
-  else{
-   ribbonTextAt('玉',111,254,19)
-   candyTitle('BONUS',196,250,21,u,bonusStyle(previous))
-  }
+  prismTitle(text+'玉',0,0,text.length>3?43:49);g.restore()
+  if(a.vstock)ribbonText('＋ 追加ボーナス',251,19,true)
+  else candyTitle('BONUS',180,250,23,u,bonusStyle(previous))
   if(u>.5)ripple(180,202,u-.5,136)
   if(u<.3)nightVeil('#fffbd6',.86*(1-ease(u/.3)))
  }
- if(!subtitleOn())plaque('払出 '+b.earned+' 玉　'+b.round+' / '+b.max+' R',288,158,12)
+ if(!subtitleOn())plaque('払出 '+b.earned+'玉　'+b.round+' / '+b.max+' R',288,158,12)
  g.restore()
 }
 function magicFooter(){
  const w=readyPush(),t=active?magicTime():0
- if(verdictOpen()){plaque('残り '+(Math.ceil(pushProgress(5)*50)/10).toFixed(1)+' 秒',329,105,12,'#98133e');return}
+ if(verdictOpen()){plaque('残り '+(Math.ceil(pushProgress(5)*verdict.limit*10)/10).toFixed(1)+' 秒',329,105,12,'#98133e');return}
  const txt=w===3?'連打！':'長押し！'
- const rest=w===3?7.25:w===4?14.1:20.6
- if(w)plaque(txt+'　残り '+(Math.ceil((rest-t)*10)/10).toFixed(1)+' 秒',329,146,12,'#98133e')
+ const rest=w?magicRemaining(w):0
+ if(w)plaque(txt+'　残り '+(Math.ceil(rest*10)/10).toFixed(1)+' 秒',329,146,12,'#98133e')
  else plaque(!active?'右打ち  ▶▶':t<15.6?'スイーツ決戦':t<22.7?'運命の一撃':active.hit?'右打ち  ▶▶':'決戦終了',329,126,12)
 }
 
@@ -3396,12 +3473,12 @@ function pushGem(x,y,scale,on,down,progress){
 }
 function pushProgress(w){
  if(w===10)return 1
- if(w===8)return sat(1-(clock-bonus.promptAt)/4)
+ if(w===8)return sat(1-(clock-bonus.promptAt)/showTime.stock)
  if(w===9)return 1-show.taps/6
  if(verdictOpen())return sat(1-(clock-verdict.at)/verdict.limit)
  if(w===CHAIN_PUSH)return sat((750-teaTick%1200)/190)
- if(w===CANDY_PUSH)return sat(((reveals.get(holdPrompt())?.prompt?.end??clock)-clock)/2.4)
- if(active?.route==='final')return sat(w===3?(7.25-magicTime())/5:(14.1-magicTime())/5.5)
+ if(w===CANDY_PUSH)return sat(((reveals.get(holdPrompt())?.prompt?.end??clock)-clock)/showTime.candy)
+ if(active?.route==='final')return sat(magicRemaining(w)/(w===3?5/.67:(627+693/.56)/240))
  return sat((10.65-active.seconds+remaining/240)/4)
 }
 function overlayFX(r,t,p){
@@ -4967,7 +5044,7 @@ function liveLevel(time){
 }
 function pickerReady(){
  return !!bonus?.picker&&demoTime>=0&&!complete&&!showingLT()&&!awardPrompt()&&!bonus.mark&&
-  clock-bonus.revealAt>=2.3&&clock-winningAt>=(previous?.kind===5?7.44:6.6)
+  clock-bonus.revealAt>=2.3&&clock-winningAt>=(previous?.kind===5?8.64:7.8)
 }
 function picking(){return pickerReady()&&!bonus.picker.closed}
 function pickStep(n){
@@ -5132,7 +5209,7 @@ function firstAward(result){
 }
 function checkAwardMarks(n){
  for(const level of [10000,30000,50000])if(series.balls>=level&&series.balls-n<level)
-  bonus.queue.push({level,text:level.toLocaleString('en-US')+' 玉'})
+  bonus.queue.push({level,text:level.toLocaleString('en-US')+'玉'})
 }
 function awardPrompt(){return !!bonus&&bonus.promptAt>=0&&bonus.shown<=bonus.set*500}
 function showExtra(pressed){
@@ -5144,14 +5221,14 @@ function showExtra(pressed){
 }
 function awardTick(){
  const b=bonus,age=clock-winningAt
- if(b.shown<=b.set*500&&b.set<b.award.sets&&b.round===b.max){
+ if(b.shown<=b.set*500&&b.set<b.award.sets&&(b.round===b.max||b.round===b.max-1&&b.paid>=7)){
   if(b.promptAt<0){b.promptAt=clock;playClip('ask',.44);if(b.award.vstock)playClip(['build','glint','fall'][b.cue],.32,0,.78)}
-  if(clock-b.promptAt>=4)showExtra(false)
+  if(clock-b.promptAt>=showTime.stock)showExtra(false)
  }
  if(b.mark&&clock-b.lastMark>b.mark.len)b.mark=null
- if(!b.mark&&b.queue.length&&age>(isEntry()?introLength:previous?.kind===5?7.5:6.8)&&!awardPrompt()&&clock-b.revealAt>2.3){
+ if(!b.mark&&b.queue.length&&age>(isEntry()?introLength:previous?.kind===5?8.7:7.9)&&!awardPrompt()&&clock-b.revealAt>2.3){
   const m=b.queue.shift();b.lastMark=clock
-  b.mark={...m,len:m.level===20?8:m.level===10?6:3.8}
+  b.mark={...m,len:m.level===20?8:m.level===10?6:4.8}
   say(m.level===3?'R16':m.level===5?'12':m.level===10?'R22':'R20',.19)
   playClip('glint',.48)
  }
@@ -5169,8 +5246,8 @@ function awardLCD(){
  }else if(u<2.3){
   stockLights(b,u);rim(u,foil(u),1);shower()
   fanLines(u,180,201,.67)
-  prismTitle('＋ 500 玉',180,145,29)
-  countText(b.shown.toLocaleString('en-US'),180,216,51,177)
+  prismTitle('＋500玉',180,145,29)
+  countText(b.shown.toLocaleString('en-US')+'玉',180,216,51,177)
   plaque('獲得予定玉数',263,115,12)
   if(u<.7)jewelBurst(180,210,u/.7,127,'#ffde74',28)
  }else{
@@ -5495,9 +5572,9 @@ function extraLights(){
    dot(x-.4,y-.6,1.25,'#fff9ec')
   }
  }
- if(show.toast&&clock-show.toast.at<3.2&&!report){
+ if(show.toast&&clock-show.toast.at<4.25&&!report){
   const age=clock-show.toast.at
-  g.save();g.globalAlpha=windowFade(age,0,3.2,.21)
+  g.save();g.globalAlpha=windowFade(age,0,4.25,.21)
   placard(show.toast.text+' 達成！',180,550,151,'#91164c',13)
   sparkle(110,548,4);sparkle(250,548,4);g.restore()
  }
@@ -5515,8 +5592,9 @@ function teaIntro(){return !!active?.chain&&teaTick<(active.chain-1)*1200}
 function teaRun(){
  // Slow just the middle symbol after both sides stop. Keep all cue ticks.
  const n=teaTick%1200,pressed=chainPressed===Math.floor(teaTick/1200)
- if(!pressed&&n>=560&&n<750&&++chainWait%4)return
- const steps=pressed&&n<807?Math.min(5,807-n):1
+ if(n>=807&&++chainWait%4===1)return
+ if(!pressed&&n>=560&&n<750&&++chainWait%showTime.chainDivider)return
+ const steps=pressed&&n<807?Math.min(2,807-n):1
  for(let i=0;i<steps;i++)teaBeat()
 }
 function teaBeat(){
@@ -5526,7 +5604,7 @@ function teaBeat(){
  if(n===346&&!round)playClip('glint',.42)
  if(n===560)playClip('ask',.34)
  if(n===556){playClip('reach',.25,0,.92);if(isSevenReach(active))playClip('glint',.4,.05)}
- if(n===711)playClip('fall',.39,0,.49)
+ if(n===749)playClip('fall',.39,0,.49)
  if(n===807){
   if(round===2&&confirmChime(active))rainbowAt=clock
   progressCandy('chain'+round)
@@ -5881,7 +5959,7 @@ function ltShow(t){
   if(v>.56)ltStamp('SWEETS',180,112+17*settle,21,1+.30*(1-ease((v-.56)/.22)),t)
   if(v>1)candyTitle('突入',180,244+22*settle,27,v-1,candyStyle.honey)
   if(w>=0){
-   if(!subtitleOn())plaque('1,500 玉 ＋ LT 70 回転',284,177,14)
+   if(!subtitleOn())plaque('1,500玉 ＋ LT 70 回転',284,177,14)
    ripple(180,205,w,151)
   }
   for(let a of [v,v-.6,v-1,w]){
@@ -5932,7 +6010,7 @@ function lcd(){
   const lead=previous?.kind===5?.84:0
   if(age<lead){
    g.save();panel();g.clip();filmJackpot(previous.digits.split('-').map(Number),age+.55);g.restore()
-  }else if(age<6.6+lead)moneyShow(age-lead)
+  }else if(age<7.8+lead)moneyShow(age-lead)
   else roundPanel()
   return
  }
@@ -6194,7 +6272,7 @@ function draw(){
  rightUnit()
  lowerDisplay()
  previewTrail()
- candyFlightFX()
+
  // Transparent rear chutes, below the front playfield.
  for(let s of [1,-1]){
   g.save()
