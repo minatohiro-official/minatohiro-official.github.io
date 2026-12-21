@@ -115,9 +115,9 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   const cue=[1.12,1.15,.91,1.03,1.33,0,0,1.61][n]
   const approach=ease((u-.32)/1.46)
   const lean=ease((u-cue+.46)/.97)-ease((u-cue-.83)/1.28)
-  const k=(n===0?.206:.204)*(1+.034*approach)
+  const k=(n===0?.206:n===7?.175:.204)*(1+.034*approach)
   g.save()
-  g.translate(141+2.2*approach+2*lean,208+1.4*lean)
+  g.translate(141+2.2*approach+2*lean,(n===7?194:208)+1.4*lean)
   g.rotate(.031*lean)
   g.scale(k,k)
   g.drawImage(portraitB,-312,-391)
@@ -129,24 +129,76 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   line(36,208,324,208,1.8,'#fffce8')
   line(36,225,324,225,2,'#fff4cc')
  }
- // The belt surface is y=210. Keep the chocolate and its shadow together.
- function chocolateBar(x){
-  g.save();g.translate(x,210)
-  candyEllipse(0,0,39,2.3,'#39130bc4')
-  box(-38,-51,76,51,3,grad(-51,51,'#9b5035','#572417','#32110b'))
-  box(-38,-52,76,49,3,'#461a12')
-  for(let row=0;row<3;row++)for(let col=0;col<4;col++){
-   g.save();g.translate(-37+18.5*col,-51+16*row)
-   box(0,0,17.7,15.2,1.2,'#5d2618')
-   shell('M0 1L1 0H17L14 3H3L0 14Z','#da9261')
-   shell('M0 1L3 3V12L0 14Z','#ab5733')
-   shell('M17 0L14 3V12L17 15Z','#562112')
-   shell('M0 14L3 12H14L17 15H1Z','#71301c')
-   box(2.7,2.6,11.9,9.7,1.2,grad(2,10,'#ad6040','#8b432a','#803821'))
-   line(3.4,2.6,11,2.6,.6,'#f4bc89')
-   g.restore()
+ // The belt and every bar share the same velocity and projection.
+ function chocolateBar(x,type){
+  const pink=type===1,foilWrap=type===2
+  const dark=pink?'#a83758':'#421810',rim=pink?'#f9a5ac':'#a4532d'
+  g.save();g.translate(x,204)
+  candyEllipse(-1,2,24,8,'#491d1a44')
+  g.transform(1,0,-.32,.52,0,0)
+  box(-20,-12,40,24,2,foilWrap?'#a75c15':dark)
+  box(-20.7,-15,40,24,2,foilWrap?'#efac36':rim)
+  box(-21.5,-18,40,24,2,foilWrap?'#ffdc81':dark)
+  g.translate(-1.5,-6)
+  if(foilWrap){
+   box(-21,-12,42,24,1.6,grad(-12,24,'#b96913','#ffdd69','#fff8bd','#f9bd38','#c87b10','#fff094'))
+   for(const s of [-1,1]){
+    for(let j=0;j<4;j++)line(s*(17+j),-11,s*(17+j),11,.52,j%2?'#ffed9f':'#ba7114')
+    line(s*13,-11,s*17,-3,.8,'#ffeeb1')
+    line(s*13,11,s*17,4,.8,'#aa5b1c')
+   }
+   box(-6,-12,12,24,0,grad(-12,24,'#aa182e','#ff7870','#b20e33'))
+   dot(0,0,7,'#fff2a4');heart(0,0,5,'#b62a38')
+  }else{
+   const top=grad(0,7,...(pink?['#ffe1ce','#ff98a6','#f57891']:['#cd8054','#a85330','#8d4025']))
+   for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+    g.save();g.translate(-19.6+9.85*col,-11.7+7.83*row)
+    box(0,0,9.35,7.28,.9,pink?'#d35672':'#71301c')
+    shell('M0 1L1 0H9L7.6 1.6H1.5L0 7Z',pink?'#fff1dc':'#efa472')
+    shell('M0 1L1.6 1.6V5.8L0 7Z',rim)
+    shell('M9 0L7.6 1.6V5.8L9 7Z',dark)
+    box(1.35,1.28,6.5,4.65,.6,top)
+    g.restore()
+   }
   }
   g.restore()
+ }
+ function factoryPipe(){
+  g.save();g.translate(242,0)
+  const copper=g.createLinearGradient(-32,0,32,0)
+  ;['#642832','#b65740','#ffe7a6','#d48352','#a34532','#612334'].forEach((v,j)=>copper.addColorStop(j/5,v))
+  shell('M-45 130H45V143Q45 151 10 166V173H-10V166Q-45 151 -45 143Z',copper,'#71312a',1.2)
+  candyEllipse(0,130,46,7,gold(123,14));candyEllipse(0,130,42,5,"#482018");candyEllipse(0,131,41,4,"#803e28");candyEllipse(-16,130,13,.8,"#f8b477")
+  box(-47,140,94,6,2,grad(140,6,'#fffab3','#e29351','#7d3324'))
+  box(-13,169,26,6,2,copper)
+  box(-7,175,14,5,1,'#562526')
+  heart(0,153,5,'#893629');heart(0,152,3.6,'#ffdb8a')
+  g.restore()
+ }
+ function productionLine(u,r){
+  const travel=u*47
+  box(30,191,300,36,0,grad(191,36,'#512428','#ffc680','#ffe4a2','#95422e','#4e2322'))
+  box(30,194,300,22,0,grad(194,22,'#986250','#edc098','#cb9070'))
+  for(let i=0;i<20;i++){
+   const x=30+i*17-travel%17
+   line(x+7,194,x,216,.72,'#95513c')
+   line(x+8,194,x+1,216,.55,'#ffe9bd')
+  }
+  line(30,216,330,216,1.6,'#ffe1a0')
+  for(let i=0;i<13;i++){
+   const x=39+24*i
+   dot(x,222,4.5,'#f9c381');dot(x,222,3.6,'#793927')
+   dot(x+2*Math.cos(-travel/4),222+2*Math.sin(-travel/4),.95,'#ffcc7a')
+  }
+  // One featured piece passes the centre. All the others stay milk chocolate.
+  const special=r.kind>=3&&r.heat===2?2:r.kind>=2?1:0
+  for(let j=-6;j<=5;j++){
+   const x=324+59*j-travel
+   if(x<10||x>350)continue
+   const type=j===0?special:0
+   chocolateBar(x,type)
+   if(type===2){sparkle(x-14,190,3+Math.cos(u*6),'#fffbd4');sparkle(x+15,200,2.8,'#fff')}
+  }
  }
  function counter(n,u,r){
   const hot=r.kind>=3,win=r.kind>0
@@ -178,16 +230,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
    }
    glints(x,171,u-1.73,hot)
   }else if(n===7){
-   const travel=ease((u-.28)/1.68)
-   box(165,210,155,15,7,grad(210,15,'#fdd697','#733517','#441c26'))
-   for(let i=0;i<10;i++){
-    const xx=174+15*i
-    dot(xx,217,5,'#e6bf95');dot(xx,217,3.5,'#67372d')
-    dot(xx+2*Math.cos(-travel*17),217+2*Math.sin(-travel*17),1.15,'#fff5d1')
-   }
-   const xx=352-129*travel
-   chocolateBar(xx)
-   glints(xx,170,u-1.89,hot)
+   productionLine(u,r)
   }else if(n===3){
    for(let j=0;j<(hot?3:2);j++){
     const a=(u-.47-j*.57)/1.36
@@ -215,8 +258,12 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   const {alpha,u}=s,n=show.room
   g.save();g.globalAlpha*=alpha
   g.beginPath();g.rect(34,122,292,107);g.clip()
+  if(n===7)factoryPipe()
+  g.save()
+  if(n===7){g.beginPath();g.rect(34,122,292,72);g.clip()}
   gesture(u,n)
-  shopTable(n)
+  g.restore()
+  if(n!==7)shopTable(n)
   counter(n,u,r)
   g.restore()
  }
