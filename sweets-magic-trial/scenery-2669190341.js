@@ -175,6 +175,21 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   heart(0,153,5,'#893629');heart(0,152,3.6,'#ffdb8a')
   g.restore()
  }
+ // Solid front wall, behind reels and captions, within the LCD mask.
+ function factoryWall(){
+  box(30,226,300,149,0,'#532732')
+  const tile=grad(227,141,'#713735','#934d42','#6e3537','#522435')
+  for(let row=0;row<8;row++){
+   const y=229+row*19
+   for(let x=27-(row%2)*24;x<330;x+=48){
+    box(x,y,46.8,17.8,2,tile)
+    line(x+2,y+1,x+44,y+1,.85,'#ffce9a40')
+    line(x+2,y+17,x+44,y+17,.8,'#41172891')
+   }
+  }
+  box(30,228,300,14,0,grad(228,14,'#341120b5','#34112000'))
+  box(30,226,300,4,0,grad(226,4,'#53221c','#ffdb97','#bb7243','#733529'))
+ }
  function productionLine(u,r){
   const travel=u*47
   box(30,191,300,36,0,grad(191,36,'#512428','#ffc680','#ffe4a2','#95422e','#4e2322'))
@@ -257,6 +272,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   if(!s||!s.alpha||holdPrompt()||wrapping.some(inFlight))return
   const {alpha,u}=s,n=show.room
   g.save();g.globalAlpha*=alpha
+  if(n===7)factoryWall()
   g.beginPath();g.rect(34,122,292,107);g.clip()
   if(n===7)factoryPipe()
   g.save()
