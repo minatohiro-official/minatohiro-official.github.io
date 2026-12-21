@@ -129,6 +129,25 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   line(36,208,324,208,1.8,'#fffce8')
   line(36,225,324,225,2,'#fff4cc')
  }
+ // The belt surface is y=210. Keep the chocolate and its shadow together.
+ function chocolateBar(x){
+  g.save();g.translate(x,210)
+  candyEllipse(0,0,39,2.3,'#39130bc4')
+  box(-38,-51,76,51,3,grad(-51,51,'#9b5035','#572417','#32110b'))
+  box(-38,-52,76,49,3,'#461a12')
+  for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+   g.save();g.translate(-37+18.5*col,-51+16*row)
+   box(0,0,17.7,15.2,1.2,'#5d2618')
+   shell('M0 1L1 0H17L14 3H3L0 14Z','#da9261')
+   shell('M0 1L3 3V12L0 14Z','#ab5733')
+   shell('M17 0L14 3V12L17 15Z','#562112')
+   shell('M0 14L3 12H14L17 15H1Z','#71301c')
+   box(2.7,2.6,11.9,9.7,1.2,grad(2,10,'#ad6040','#8b432a','#803821'))
+   line(3.4,2.6,11,2.6,.6,'#f4bc89')
+   g.restore()
+  }
+  g.restore()
+ }
  function counter(n,u,r){
   const hot=r.kind>=3,win=r.kind>0
   const x=226,y=214
@@ -167,7 +186,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
     dot(xx+2*Math.cos(-travel*17),217+2*Math.sin(-travel*17),1.15,'#fff5d1')
    }
    const xx=352-129*travel
-   picture(6,xx,180,65,64)
+   chocolateBar(xx)
    glints(xx,170,u-1.89,hot)
   }else if(n===3){
    for(let j=0;j<(hot?3:2);j++){
