@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   candyEllipse(0,130,46,7,gold(123,14));candyEllipse(0,130,42,5,"#482018");candyEllipse(0,131,41,4,"#803e28");candyEllipse(-16,130,13,.8,"#f8b477")
   box(-47,140,94,6,2,grad(140,6,'#fffab3','#e29351','#7d3324'))
   box(-13,169,26,6,2,copper)
-  box(-7,175,14,5,1,'#562526')
+  line(-10,174,10,174,1.2,'#ffdd9e')
   heart(0,153,5,'#893629');heart(0,152,3.6,'#ffdb8a')
   g.restore()
  }
