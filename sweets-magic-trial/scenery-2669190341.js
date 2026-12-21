@@ -109,72 +109,19 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
    sparkle(x+40*Math.cos(phase),y+28*Math.sin(phase)-10*a,5.2*Math.sin(Math.PI*a/.84),hot?'#fff6a2':'#fff')
   }
  }
- // Separate the original candy, hand and forearm as a single articulated layer.
- // These coordinates are in the supplied 652 x 1000 transparent portrait.
- const armMask=new Path2D('M140 271 C134 247 151 219 178 214 C214 206 245 232 240 268 L237 275 L246 288 L256 288 L255 306 L240 306 L246 324 L253 336 L258 349 L263 362 L260 365 L279 396 Q278 401 274 399 L262 379 Q255 433 248 450 Q239 476 219 480 Q208 478 208 449 Q206 431 224 408 L236 380 Q215 366 215 352 L212 323 L201 339 L187 334 L188 324 L175 315 L170 307 Q147 302 140 271Z')
- const eyes=[
-  [247,208,48,33,'M247 231 Q252 211 274 208 Q289 205 295 224 L280 240 L249 237Z',268,244],
-  [320,165,57,38,'M320 201 Q320 173 342 166 L377 170 L364 183 L365 198 L337 203Z',335,204]
- ]
- function sheet(w,h){
-  const el=document.createElement('canvas');el.width=w;el.height=h
-  return el.getContext('2d')
- }
- let layers
- function splitPortrait(){
-  if(layers)return layers
-  if(!portraitB.complete||portraitB.naturalWidth!==652)return
-  const back=sheet(652,510),arm=sheet(290,490),face=sheet(652,510),lids=sheet(652,510)
-  const source=portraitB
-  arm.save();arm.clip(armMask);arm.drawImage(source,0,0);arm.restore()
-  back.drawImage(source,0,0)
-  // Use hair and sleeve texture from the same drawing behind the moving arm.
-  back.save();back.clip(armMask);back.drawImage(source,397,211,48,141,139,211,120,166)
-  back.save();back.translate(644,0);back.scale(-1,1);back.drawImage(source,0,0);back.restore()
-  back.drawImage(source,184,395,26,85,204,392,48,90)
-  back.restore()
-  // Derive the closed pose from the existing cheek and lash textures.
-  for(const [x,y,w,h,mask,sx,sy] of eyes){
-   lids.save();lids.clip(new Path2D(mask))
-   lids.drawImage(source,sx,sy,25,11,x,y,w,h)
-   lids.globalAlpha=.48;lids.drawImage(source,304,216,14,9,x,y,w,h)
-   lids.restore()
-  }
-  const lash=(x,y,ang,w)=>{
-   lids.save();lids.translate(x,y);lids.rotate(ang)
-   for(let i=0;i<w;i++){
-    const f=i/w,v=4.2*Math.sin(Math.PI*f),h=1.3+3.4*Math.sin(Math.PI*f)
-    lids.drawImage(source,345,175,6,5,i-w/2,v,h*.1+1,h)
-   }
-   lids.restore()
-  }
-  lash(271,226,-.43,44);lash(345,187,-.38,47)
-  layers={arm,back,face,lids}
-  return layers
- }
- function gesture(u,n,r){
-  const parts=splitPortrait()
-  if(!parts)return picture(3,127,174,98,94)
-  const {arm,face,back,lids}=parts
-  const pause=n===0?.86:n===1?1.21:n===7?1.65:1.04
-  const v=u-pause
-  const lift=ease((v+.14)/.78)-ease((v-1.02)/.96)
-  const tilt=.135*lift+.008*Math.sin(3.6*v)*lift
-  const blink=windowFade(v,.10,.31,.064)
-  const smile=r.kind>=2?windowFade(v,1.14,1.74,.082):0
-  const pose=tilt+2*Math.max(blink,smile)
-  if(parts.pose!==pose){
-  parts.pose=pose
-  face.clearRect(0,0,652,510)
-  face.drawImage(back.canvas,0,0)
-  face.save();face.globalAlpha=Math.max(blink,smile)
-  face.drawImage(lids.canvas,0,0);face.restore()
-  face.save();face.translate(222,457);face.rotate(tilt);face.translate(-222,-457)
-  face.drawImage(arm.canvas,0,0);face.restore()
-  }
-  // Keep the original hand/candy grip intact, including on the return stroke.
-  const k=n===0?.206:.204
-  g.drawImage(face.canvas,143-312*k,125,652*k,510*k)
+ // One intact illustration. No facial overlays, joint masks or replacement pixels.
+ function gesture(u,n){
+  if(!portraitB.complete||!portraitB.naturalWidth)return picture(3,127,174,98,94)
+  const cue=[1.12,1.15,.91,1.03,1.33,0,0,1.61][n]
+  const approach=ease((u-.32)/1.46)
+  const lean=ease((u-cue+.46)/.97)-ease((u-cue-.83)/1.28)
+  const k=(n===0?.206:.204)*(1+.034*approach)
+  g.save()
+  g.translate(141+2.2*approach+2*lean,208+1.4*lean)
+  g.rotate(.031*lean)
+  g.scale(k,k)
+  g.drawImage(portraitB,-312,-391)
+  g.restore()
  }
  function shopTable(n){
   const tint=n===0?'#ec7591':n===1?'#308b82':n===7?'#7b4035':'#a872b1'
@@ -249,7 +196,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   const {alpha,u}=s,n=show.room
   g.save();g.globalAlpha*=alpha
   g.beginPath();g.rect(34,122,292,107);g.clip()
-  gesture(u,n,r)
+  gesture(u,n)
   shopTable(n)
   counter(n,u,r)
   g.restore()
