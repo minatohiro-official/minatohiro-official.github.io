@@ -34,9 +34,93 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
    show.arrivalDelay=intro==='hush'?1:0
   }
  }
+ // Render the scenery once at the native LCD resolution.
+ let sugarScape
+ function candyLand(t){
+  if(!sugarScape){
+   const sheet=document.createElement('canvas')
+   sheet.width=900;sheet.height=972
+   const c=sheet.getContext('2d')
+   c.scale(3,3);c.translate(-30,-51);c.lineCap=c.lineJoin='round'
+   function paint(p,fill,stroke,w=1){
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke(p)}
+   }
+   function oval(x,y,a,b,col,angle=0){
+    const p=new Path2D();p.ellipse(x,y,a,b,angle,0,7);paint(p,col)
+   }
+   function wash(top,bottom,...colors){
+    const f=c.createLinearGradient(0,top,0,bottom)
+    colors.forEach((v,i)=>f.addColorStop(i/(colors.length-1),v));return f
+   }
+   function stripe(d,w,col){paint(new Path2D(d),null,col,w)}
+   function pop(x,y,r,angle,light,mid,dark){
+    c.save();c.translate(x,y);c.rotate(angle)
+    stripe('M0 0V113',6,'#ce9192');stripe('M0 0V113',4.6,'#fff6df');stripe('M-1 0V113',1.1,'#fff')
+    c.scale(r/24,r/24)
+    oval(0,1,25,25,dark);oval(0,0,24.2,24.2,'#fff6d9')
+    oval(0,0,22.8,22.8,wash(-23,23,light,mid,dark))
+    const swirl=new Path2D()
+    for(let i=0;i<=200;i++){
+     const a=i*.086-.8,d=.7+i*.105
+     swirl.lineTo(Math.cos(a)*d,Math.sin(a)*d)
+    }
+    paint(swirl,null,'#88374f30',4.6);paint(swirl,null,'#fff6dc',3.45)
+    stripe('M-18 -9Q-13 -19 -2 -20',2.6,'#ffffffdc')
+    oval(-19,-4,1.5,2.1,'white');oval(13,14,4,1.2,'#ffffff9c',-.7)
+    c.restore()
+   }
+   function hill(x,y,r,h,base,shade){
+    c.save();c.translate(x,y);c.scale(r/50,h/70)
+    const hill=new Path2D('M-50 85V57C-50 26 -30 0 0 0S50 26 50 57V85Z')
+    paint(hill,wash(0,68,base,shade),'#fff6ef',2);c.clip(hill)
+    const cap=new Path2D('M-55 35Q-43 41 -39 26Q-35 14 -28 22C-21 32 -15 30 -14 19Q-12 10 0 17C9 22 10 12 17 14C24 15 18 29 28 29C38 29 31 17 42 25L54 44V-4H-55Z')
+    paint(cap,'#fff7e8','#ffffff',1.6)
+    for(let j=0;j<8;j++){
+     const a=j*.87,b=-28+j*8,d=5+j*7%9
+     c.strokeStyle=['#ef7b9b','#ffc351','#72d1c3','#bb9bea'][j%4];c.lineWidth=2
+     c.beginPath();c.moveTo(b,d);c.lineTo(b+3*Math.cos(a),d+3*Math.sin(a));c.stroke()
+    }
+    c.restore()
+   }
+   c.fillStyle=wash(55,260,'#72d5ed','#b8edff','#fff5e8','#ffd4dc');c.fillRect(30,51,300,324)
+   for(const [x,y,s] of [[72,130,.85],[204,151,.56],[265,115,.74],[165,93,.56]]){
+    for(const [dx,dy,r] of [[-22,0,10],[-9,-6,13],[8,-9,18],[23,0,10],[2,1,13]])
+     oval(x+dx*s,y+dy*s,r*s,r*s,'#fffdf6')
+   }
+   hill(131,161,64,74,'#dfc6f6','#b2a1ee')
+   hill(202,174,77,65,'#ffe19b','#f9a384')
+   hill(270,154,53,84,'#ffb6cb','#f38ca8')
+   pop(106,163,14,.12,'#ffea87','#ffab50','#dc6f49')
+   pop(254,157,13,-.12,'#ffd7f7','#dc9ff0','#a354c1')
+   pop(67,150,27,-.22,'#ffaccc','#ff6596','#c02d60')
+   pop(292,142,26,.22,'#9cf5dd','#43cbbb','#298a99')
+   hill(61,185,57,67,'#9de8da','#68c8cb')
+   hill(300,184,54,73,'#ffe3a5','#ffaf79')
+   c.fillStyle=wash(213,366,'#fff2cf','#ffc0cc','#de7ba4');c.fillRect(30,213,300,162)
+   hill(63,238,61,87,'#f893ac','#e35f8a')
+   hill(301,235,61,89,'#caadf8','#a578dd')
+   for(let j=0;j<12;j++){
+    const y=295+6*Math.sin(j*.83)
+    oval(32+29*j,y+5,23,21,'#f294b3');oval(32+29*j,y,23,21,'#fff2e2')
+   }
+   stripe('M34 71Q104 133 157 85M203 85Q256 133 326 71',2.5,'#ad6a56')
+   stripe('M34 70Q104 132 157 84M203 84Q256 132 326 70',1.3,'#ffde91')
+   sugarScape=sheet
+  }
+  g.drawImage(sugarScape,30,51,300,324)
+  for(const side of [-1,1])for(const [dx,y,sz] of [[80,106,.87],[105,98,.7]]){
+   g.save();g.translate(180+side*dx,y);g.rotate(-side*.24+.055*Math.sin(t*1.5+side+dx));g.scale(sz,sz);bonbon();g.restore()
+  }
+  for(const [x,y] of [[87,133],[268,128],[55,178],[309,165],[115,113],[244,119]]){
+   sparkle(x,y,1.9+1.45*Math.sin(t*2+x),'#fff')
+  }
+  return true
+ }
  const baseRoom=normalRoom,baseLight=roomLight
  roomLight=function(n,t){
-  if(n===0||n===1||n===2)return scenery(n)
+  if(n===2)return candyLand(t)
+  if(n===0||n===1)return scenery(n)
   if(n===3||n===4){
    scenery(3)
    nightVeil(grad(55,300,n===4?'#47115db8':'#13155baa','#21085066'),1)
