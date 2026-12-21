@@ -220,12 +220,19 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   const x=226,y=214
   const accent=hot?'#ffce67':'#fff6eb'
   if(n===0){
-   serving(x,y+2)
-   picture(2,x,y-26,72,57)
+   // Match the plate perspective to the cake's curved lower edge.
+   candyEllipse(x+1,y+3.4,41,11.1,'#60233654')
+   candyEllipse(x,y+1.6,41,11.6,'#b57140')
+   candyEllipse(x,y,41,11.8,gold(y-12,24))
+   candyEllipse(x,y-.4,39.6,11,grad(y-11,22,'#ebc3b1','#fff8e9','#fffdf5'))
+   candyEllipse(x,y,32,9.35,'#bf866038')
+   candyEllipse(x,y-.5,29.6,9.1,'#79482c61')
+   g.save();g.translate(x,y-20.6);g.rotate(-.024)
+   picture(2,0,0,72,57);g.restore()
    const reveal=ease((u-1.13)/.60)
    if(win&&reveal){
-    g.save();g.globalAlpha*=reveal;g.translate(x+19,158-4*reveal)
-    g.rotate(.21);g.scale(1.38,1.38);dessertCrown(false);g.restore()
+    g.save();g.globalAlpha*=reveal;g.translate(x+16,171-4*reveal)
+    g.rotate(.09);g.scale(1.38,1.38);dessertCrown(false);g.restore()
    }
    glints(x,179,u-1.39,hot)
   }else if(n===1){
