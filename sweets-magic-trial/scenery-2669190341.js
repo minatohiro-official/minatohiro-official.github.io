@@ -58,10 +58,10 @@ function ribbonGrade(r){
  if(!r||r.fast||r.kind===5||r.seconds<=3||!Number.isFinite(r.flair))return 0
  if(!show.zone&&['next','parade','hush'].includes(overture(r)))return 0
  const u=(r.flair*997)%1
- if(r.hit)return u<.055?5:u<.26?4:u<.54?3:u<.71?2:u<.81?1:0
- if(r.kind>=3)return u<.035?4:u<.29?3:u<.56?2:u<.72?1:0
- if(r.kind===2)return u<.21?2:u<.49?1:0
- if(r.kind===1)return u<.04?2:u<.25?1:0
+ if(r.hit)return u<.055?5:u<.26?4:u<.54?3:u<.84?2:u<.98?1:0
+ if(r.kind>=3)return u<.035?4:u<.29?3:u<.70?2:u<.95?1:0
+ if(r.kind===2)return u<.40?2:u<.93?1:0
+ if(r.kind===1)return u<.08?2:u<.93?1:0
  return u<.009?1:0
 }
 function forecastRibbon(r,t){
