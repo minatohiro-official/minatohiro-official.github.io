@@ -130,9 +130,87 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   }
   return baseLight(n,t)
  }
+ // The factory has its own cached backdrop. Keep the castle sheet untouched.
+ let factorySheet
+ function chocolateRoom(){
+  if(!factorySheet){
+   const sheet=document.createElement('canvas')
+   sheet.width=900;sheet.height=972
+   const c=sheet.getContext('2d')
+   c.scale(3,3);c.translate(-30,-51);c.lineJoin=c.lineCap='round'
+   function band(x,y,w,h,...cols){
+    const a=c.createLinearGradient(x,y,x+w,y+h)
+    cols.forEach((col,j)=>a.addColorStop(j/(cols.length-1),col))
+    return a
+   }
+   function rect(x,y,w,h,r,fill,stroke,l=1){
+    c.beginPath();c.roundRect(x,y,w,h,r)
+    if(fill){c.fillStyle=fill;c.fill()}
+    if(stroke){c.strokeStyle=stroke;c.lineWidth=l;c.stroke()}
+   }
+   function oval(x,y,w,h,col){
+    c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fillStyle=col;c.fill()
+   }
+   const copper=['#873e24','#ce7740','#ffdc91','#ed9b55','#9c4728']
+   const glaze=band(0,58,0,248,'#b97950','#ffdfa9','#fce2bd','#d99b6c')
+   rect(30,51,300,324,0,'#be8057')
+   for(let j=0;j<13;j++)for(let i=-1;i<9;i++){
+    const x=30+i*38+(j%2)*19,y=51+j*19
+    rect(x,y,37,18,2.2,glaze)
+    rect(x+2,y+1,33,1,1,'#fff5da88')
+    rect(x+2,y+16,33,1,1,'#9a50222b')
+   }
+   const glow=c.createRadialGradient(180,139,10,180,139,144)
+   glow.addColorStop(0,'#fff5d6bb');glow.addColorStop(1,'#fff5d600')
+   rect(30,51,300,242,0,glow)
+   for(const side of [1,-1]){
+    c.save();if(side<0){c.translate(360,0);c.scale(-1,1)}
+    for(const [w,col,off] of [[13,'#763c29',1],[10,'#b25c30',0],[7,'#df8848',-1],[2,'#ffde91',-3]]){
+     c.beginPath();c.moveTo(32,140+off);c.lineTo(75,140+off)
+     c.quadraticCurveTo(94+off,140+off,94+off,121);c.lineTo(94+off,105+off)
+     c.quadraticCurveTo(94+off,90+off,109,90+off);c.lineTo(181,90+off)
+     c.strokeStyle=col;c.lineWidth=w;c.stroke()
+    }
+    for(const [x,y] of [[72,140],[118,90],[159,90]])rect(x-3,y-8,6,16,1.5,band(0,y-8,0,16,...copper),'#783c27')
+    rect(86,110,16,6,1,band(86,0,16,0,...copper),'#783c27')
+    c.restore()
+   }
+   function jar(x,y,h,flavor){
+    const [low,mid,top]=[['#321712','#603224','#a96743'],['#743617','#a65428','#e69656'],['#b57945','#ffe0a2','#fff8dd']][flavor]
+    c.save();c.translate(x,y)
+    oval(1,0,17,2.6,'#4b1b1388')
+    rect(-14,-h,28,h,6,'#fff4d6ad','#754129',1.3)
+    rect(-12,-h+2,24,h-4,4,'#76431d38')
+    c.save();c.beginPath();c.roundRect(-12,-h+2,24,h-4,4);c.clip()
+    for(let row=0;row<Math.floor((h-8)/4.4);row++)for(let k=0;k<5;k++){
+     const a=-12+6*k+row%2*2,b=-4.5-row*4.45+.65*Math.sin(row*8+k*3)
+     c.save();c.translate(a,b);c.rotate(.49*Math.sin(k*4+row*7))
+     oval(0,0,3.5,2.8,low);oval(0,-.55,3.1,2.16,mid);oval(-.5,-1.5,1.8,.67,top);c.restore()
+    }
+    c.restore()
+    rect(-13,-h+1,26,h-2,5,band(-13,0,26,0,'#fff9e05e','#fff4df0a','#fcdbb300','#54271642'))
+    rect(-11,-h+5,2,h-11,1,'#ffffffe0');rect(9,-h+6,1,h-12,1,'#ffffff8a')
+    rect(-12,-h-4,24,7,2,band(-12,0,24,0,...copper),'#68311c')
+    rect(-10,-h-3,20,1,1,'#fff0bf')
+    c.restore()
+   }
+   function shelf(x,y,w){
+    rect(x,y+2,w,10,2,'#54241d50')
+    rect(x,y,w,7,1.5,band(0,y,0,7,'#faca79','#b26436','#753821'),'#65321d')
+    rect(x+1,y+1,w-2,1,0,'#ffe3a7')
+   }
+   shelf(27,179,65);shelf(268,179,65)
+   jar(71,178,26,0);jar(289,178,26,1)
+   rect(30,259,300,118,0,band(0,259,0,118,'#9b5035','#5a291f','#341914'))
+   shelf(30,259,300);shelf(30,309,300)
+   for(let i=0;i<5;i++)jar(110+35*i,308,i%2?27:33,[0,1,2,1,0][i])
+   factorySheet=sheet
+  }
+  g.drawImage(factorySheet,30,51,300,324)
+ }
  normalRoom=function(){
   if(show.room!==7)return baseRoom()
-  scenery(4);nightVeil(grad(60,300,'#4e1d20ba','#90392180','#472227be'),1)
+  chocolateRoom()
   if(!roomNotice()&&!show.zone&&active&&active.chain<=1)placard(names[7],180,111,126,colors[7],12)
  }
  // Use one clock for the shot, the three reels and the hand-off to reach.
@@ -495,7 +573,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   if(fade<1)priorLCD()
   const advance=r.kind>=3,done=t>=stopAt,u=(t-startAt)*6.18/(stopAt-startAt)
   g.save();panel();g.clip();g.globalAlpha=fade
-  if(n===7){scenery(4);stopBar(t,u,r,advance)}
+  if(n===7){chocolateRoom();stopBar(t,u,r,advance)}
   else{roomLight(1,clock);latte(u,advance)}
   const title=n===1?(done?advance?'ハート完成！':'まんまる…':'ハートが描けるかな？'):
    done?advance?'「発展」で止まった！':'惜しい…':t<5.35?'「発展」を狙って！':t<(stops.get(r)??autoAt)?'PUSHで止めて！':'止まるかな…？'
