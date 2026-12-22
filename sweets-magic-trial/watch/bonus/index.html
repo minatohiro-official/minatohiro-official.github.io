@@ -1,0 +1,31 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>しぃのスイーツマジック｜出玉演出</title>
+<style>
+*{box-sizing:border-box}body{background:linear-gradient(145deg,#661438,#210e26 65%) fixed;color:#fff6eb;margin:0 auto;padding:20px 14px 54px;max-width:490px;font:15px/1.6 system-ui;text-align:center}header{color:#ffc996;font:bold 12px system-ui;letter-spacing:3px}h1{font-size:21px;margin:4px 0 12px}button{color:inherit;font:bold 15px system-ui;border:1px solid #c38386;border-radius:13px;background:#571b39;min-height:44px;touch-action:manipulation}button[aria-pressed=true],#all{color:#431028;background:#ffdfa1}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}video{width:100%;max-height:55svh;aspect-ratio:576/686;display:block;background:#210e26;border:1px solid #ffce97;border-radius:16px;margin:12px auto}p{margin:6px 0}#all{width:100%;margin:6px 0}a{color:#ffd394}details{margin:16px 0;text-align:left;background:#ffffff0b;padding:12px;border-radius:12px}small{color:#efc4cf}input{max-width:100%;margin:10px 0}summary{cursor:pointer}
+</style>
+<header>♥ SWEETS MAGIC ♥</header><h1>大当たりの出玉演出</h1>
+<nav><button>300玉</button><button>500玉</button><button>1,500玉</button><button>3,000玉</button></nav>
+<video id="v" controls playsinline preload="metadata" src="300.mp4" poster="cover.jpg"></video>
+<p id="desc" aria-live="polite"></p><button id="all">4本を続けて再生　｜　27秒</button>
+<small>玉数をタップすると、その演出だけ再生します。</small>
+<p><a href="300.mp4" id="direct">この動画を直接開く</a></p>
+<details><summary>500玉に候補音を重ねて試す</summary>
+<p>500玉の動画は現行音です。<a href="https://opentracks.com/se/detail/1149" target="_blank" rel="noopener">お披露目ファンファーレ（NaruIDEA）</a>のMP3を選ぶと、数字が揃う瞬間に重ねて再生できます。ファイルは端末内だけで使います。</p>
+<input type="file" id="file" accept=".mp3,audio/mpeg"><p id="status"></p><button id="try" disabled>500玉に合わせて再生</button></details>
+<details><summary>使用音源・クレジット</summary>
+<p>OpenTracks</p>
+<a href="https://opentracks.com/se/detail/987">キラキラした音 ／ G-MIYA</a><br>
+<a href="https://opentracks.com/bgm/detail/4668">栄光のファンファーレ ／ t.tam</a><br>
+<a href="https://opentracks.com/bgm/detail/14608/track/2">少し長めのファンファーレ ／ 秦暁</a><p>ゲーム内効果音　hitoshi by Senses Circuit・魔王魂</p></details>
+<a href="../../">体験版へ</a>
+<script>
+const $=s=>document.querySelector(s),v=$('video'),btn=[...document.querySelectorAll('nav button')],amt=[300,500,1500,3000],names=['キラキラした音','現行の効果音','栄光のファンファーレ','少し長めのファンファーレ']
+let idx=0,seq=false,ctx,clip,source,custom=false
+function info(i){idx=i;btn.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));$('#desc').textContent=btn[i].textContent+'　'+(custom?'選択した音源を追加':names[i]);$('#direct').href=amt[i]+'.mp4'}
+function stop(){if(source){source.stop();source=null}}
+function play(i,multi=false,local=false){stop();custom=local;seq=multi;info(i);v.removeAttribute('poster');v.src=amt[i]+'.mp4';v.play().catch(()=>{})}
+btn.forEach((b,i)=>b.onclick=()=>play(i));$('#all').onclick=()=>play(0,true);v.onended=()=>{stop();if(seq&&idx<3)play(idx+1,true)}
+$('#file').onchange=async e=>{const f=e.target.files[0];$('#try').disabled=true;if(!f)return;try{ctx??=new (window.AudioContext||window.webkitAudioContext)();clip=await ctx.decodeAudioData(await f.arrayBuffer());$('#try').disabled=false;$('#status').textContent='準備できました'}catch{$('#status').textContent='音源を読み込めませんでした'}}
+$('#try').onclick=()=>{ctx.resume();play(1,false,true);v.scrollIntoView({block:'center'})}
+v.onpause=v.onwaiting=v.onseeking=stop;v.onplaying=()=>{stop();if(!custom)return;let t=v.currentTime-1.5;if(t>=clip.duration)return;source=ctx.createBufferSource();source.buffer=clip;let gain=ctx.createGain();gain.gain.value=.53;source.connect(gain).connect(ctx.destination);source.start(ctx.currentTime+Math.max(-t,0),Math.max(t,0))}
+info(0)
+</script></html>
