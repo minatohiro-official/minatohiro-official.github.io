@@ -5,6 +5,27 @@ window.sweetsScenery="data:image/webp;base64,UklGRsLBAwBXRUJQVlA4WAoAAAAgAAAAtws
 let stageHasRibbon=()=>0
 // Forecast presentation layer. Install before the stage-specific LCD wrappers.
 document.addEventListener('DOMContentLoaded',function sweetsForecasts(){
+ // Target per-spin frequencies and hit shares. Reuse the existing zone roll.
+ const winShii=odds.normal*.85/500
+ const winMagic=winShii+odds.normal*.60/220
+ const winSweets=winMagic+odds.normal*.30/100
+ const missFactor=odds.normal/(odds.normal-1)
+ const spMiss=(misses[3]+misses[4])/10000
+ const longSweets=.40
+ const missShii=missFactor*.15/500/spMiss
+ const missMagic=missShii+missFactor*.40/220/spMiss
+ const missSweets=missMagic+(missFactor*.70/100-longSweets*misses[2]/10000)/spMiss
+stageCues=function(hit,kind,fast,duel,rng){
+ const u=rng(),z=rng(),m=rng(),v=rng(),f=rng()
+ const heat=!kind?0:u<(hit?.26:.024)?2:u<(hit?.66:.21)?1:0
+ const originalZone=fast?0:hit?(z<.12?3:z<.35?2:z<.63?1:0):kind>=3?(z<.021?3:z<.14?2:z<.49?1:0):kind===2&&z<.16?1:0
+ const zone=fast?0:hit?(z<winShii?3:z<winMagic?2:z<winSweets?1:0)
+   :kind>=3?(z<missShii?3:z<missMagic?2:z<missSweets?1:0)
+   :kind===2&&z<longSweets?1:0
+ const place=fast?0:hit?(v<.11?5:v<.33?4:v<.54?3:0):kind>=2?(v<.009?5:v<.07?4:v<.29?3:0):0
+ const hint=fast&&!duel?(hit?(f<.05?5:f<.25?4:f<.42?3:f<.6?2:0):kind?(f<.04?4:f<.21?3:f<.45?2:0):f<.012?1:0):0
+ return {zone,extraZone:!!zone&&!originalZone,heat,place,hint,flair:m,secret:hit&&m<.16?1+Math.floor(m*50):0}
+}
  const baseSceneRate=sceneRate
  stageHasRibbon=ribbonGrade
  const zonePortraitDuration=3.2
@@ -56,7 +77,8 @@ function zonePortrait(){
 }
 function ribbonGrade(r){
  if(!r||r.fast||r.kind===5||r.seconds<=3||!Number.isFinite(r.flair))return 0
- if(!show.zone&&['next','parade','hush'].includes(overture(r)))return 0
+ // Extra zones must not unlock additional ribbons on competing intros.
+ if((!show.zone||r.extraZone)&&['next','parade','hush'].includes(overture(r)))return 0
  const u=(r.flair*997)%1
  if(r.hit)return u<.055?5:u<.26?4:u<.54?3:u<.84?2:u<.98?1:0
  if(r.kind>=3)return u<.035?4:u<.29?3:u<.70?2:u<.95?1:0
