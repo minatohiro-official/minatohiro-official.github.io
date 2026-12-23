@@ -141,6 +141,34 @@ function specialMusic(){
 
 // Install before the forecast and stage wrappers.
 document.addEventListener("DOMContentLoaded",function sweetsImpact(){
+// One bank with silent guards. Short cues go through FX, jingles through music.
+musicFiles.payout='payout-c5bb56e370.js'
+const awardLevels={"goal": 0.62933, "glory": 0.9175, "300": 1.33712, "500": 1.29176}
+loadSong('payout')
+const credit=document.createElement('p')
+credit.className='musicCredit'
+credit.textContent='OpenTracks ／ ひふみセオリー「コイン獲得音」「レベルアップ・経験値アップ」・t.tam「栄光のファンファーレ」「栄光のゴール」。音源を抽出してゲーム外で使用することは禁止です。このルールを守って遊んでください。'
+musicPane.append(credit)
+function payoutSound(n){
+ const v=bonus.shown
+ if(v!==300&&v!==500)return
+ const buffer=decodedSongs.payout
+ if(!buffer){if(n===1)loadSong('payout');return}
+ if(n!==(v===300?1075:1010)||!volume||!bus||!sound||!tune.fx||sound.state!=='running')return
+ const src=sound.createBufferSource(),gain=sound.createGain()
+ gain.gain.value=awardLevels[v];src.buffer=buffer
+ src.connect(gain);gain.connect(audioLane('fx'))
+ demoSources.add(src)
+ src.onended=()=>{demoSources.delete(src);src.disconnect();gain.disconnect()}
+ src.start(sound.currentTime,v===300?.2:1.7,v===300?1.17:2)
+}
+function payoutMusic(part,age,owner,talk){
+ const goal=part==='goal',len=goal?6.5:7.68
+ if(age<0||age>=len)return null
+ if(!decodedSongs.payout){loadSong('payout');return null}
+ const gain=awardLevels[part]*(talk?(goal?.41:.54):1)
+ return [part,'payout',(goal?12:4)+age,gain,owner]
+}
 candyCue=function(item,key,limit,feint=false){
  const state=reveals.get(item)
  if(!state?.enabled||state.events.has(key))return
@@ -301,7 +329,9 @@ fxSound=function(){
   const n=Math.round((clock-winningAt-(previous?.kind===5?.84:0))*240)
   if(n===255)playClip('fall',.46)
   if(n===307)playClip('slam',.5,0,.87)
-  if(n===1075)playClip('glint',.37,0,.76)
+  payoutSound(n)
+  if(n===955)playClip('glint',.15)
+  if(n===1075)playClip('round',.19)
  }
  const r=active
  if(!r){
@@ -423,6 +453,12 @@ scoreCue=function(){
  const clip=(key,u,gain)=>[key,key==='toy'?'extra':'bank',trackMap[key][0]+u,gain,r||bonus]
  if(bonus){
   const age=clock-winningAt
+  // Wait for the last LT flash. The arrival track ends at 15.28.
+  if(bonus.shown===1500){
+   const u=isEntry()?age-15.51:clock-bonus.revealAt-.18
+   const jingle=payoutMusic('glory',u,bonus,talk)
+   if(jingle)return jingle
+  }
   if(showingLT())return age>=15.28?null:['arrival','arrival',age,age>=13?.32:talk?.53:.91,bonus]
   // The title reveal takes over the shared music channel until this payout ends.
   if(bonus.chorusAt!=null&&secretAvailable('rush')){
@@ -439,10 +475,11 @@ scoreCue=function(){
   if((bonus.mark?.level===10||bonus.mark?.level===20)&&decodedSongs.shii&&secretAvailable('rush')){
    return ['encore','shii',72.24+clock-bonus.lastMark,(talk?.22:.405)*librarySongs.shii.trim,bonus.mark]
   }
-  const fan=bonus.digit===7?rightCue+trackMap.vright[1]+.08:3.09
-  if(!isEntry()&&age>=fan&&age<fan+4.11)return clip('win',age-fan,talk?.31:.46)
-  const elapsed=isEntry()?age-16.94:age-Math.max(0,Math.min(age-fan,4.11))
-  return ['win','santa',60.8+elapsed,talk?.145:.435,bonus]
+  const elapsed=isEntry()?age-16.94:age
+  const u=age-(previous?.kind===5?.84:0)
+  const hold=bonus.shown===300?5.32:6.08
+  const level=talk?.145:isEntry()?.435:.145+.29*ease((u-hold)/.4)
+  return ['win','santa',60.8+elapsed,level,bonus]
  }
  if(mode==='final'){
   if(t>=8.9&&t<11.21)return clip('snow',t-8.9,.39)
@@ -455,6 +492,10 @@ scoreCue=function(){
   if(p>=0)return ['live','bells',.92367347+(r.fast?21.9:0)+p,r.fast?.34:p<20.5?(talk?.25:.63):(talk?.16:p>29?.23:.405),r]
  }
  if(report){
+  if(!report.winner){
+   const jingle=payoutMusic('goal',clock-report.at-1.65,report,talk)
+   if(jingle)return jingle
+  }
   const gain=talk?.25:.37
   return sceneSong('rush',gain)||['rush','fantasy',.50+clock-report.owner,gain,report.owner]
  }
@@ -512,7 +553,8 @@ mixMusic=function(){
   const begin=now+.006
   g.gain.value=0;src.connect(g);g.connect(audioLane("music"))
   src.onended=()=>{src.disconnect();g.disconnect();if(songTrack?.src===src)songTrack=null}
-  if(!loop&&(key==='bank'||key==='extra'))src.start(begin,offset,trackMap[part][0]+trackMap[part][1]-offset)
+  if(key==='payout')src.start(begin,offset,Math.max(.001,(part==='goal'?18.5:11.68)-offset))
+  else if(!loop&&(key==='bank'||key==='extra'))src.start(begin,offset,trackMap[part][0]+trackMap[part][1]-offset)
   else src.start(begin,offset)
   songTrack={owner,part,key,src,g,level:-1,begin,offset}
  }
@@ -1925,6 +1967,16 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   return ['stage',key,start,cue[3]*.82,show.room]
  }
  updateTrackFooter=function(){
+  if(songTrack?.key==='payout'){
+   const part=songTrack.part
+   if(footerState!==part){
+    footerState=part;trackFooter.classList.remove('special')
+    trackFooter.firstElementChild.textContent=part==='goal'?'リザルト':'大当たり'
+    trackFooter.children[1].textContent=part==='goal'?'♫ 栄光のゴール':'♫ 栄光のファンファーレ'
+    trackFooter.lastElementChild.textContent='t.tam'
+   }
+   return
+  }
   if(!auto||songTrack?.part!=='stage'||mode!=='normal'||bonus||report)return footerBase()
   const k=songTrack.key
   if(footerState==='stage-'+k)return
@@ -2099,8 +2151,7 @@ addEcho=function(v,when,len){
 playClip=function(name,gain=1,delay=0,limit=0,echo=false,skip=0){
  if(name==='freeze'&&!freezeCue(active))return
  if(bonus&&(name==='pay'||name==='round')){
-  const u=clock-winningAt-(previous?.kind===5?.84:0)
-  if((!showingLT()&&u>3.72&&u<5.23)||clock-bonus.revealAt<.92)gain*=.29
+  if(clock-bonus.revealAt<.92)gain*=.29
  }
  if(!volume||!bus||!trackMap[name]||!gain)return
  if(!tune.metal&&(name==='fire'||name.startsWith('pin')))return
