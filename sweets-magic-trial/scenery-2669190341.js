@@ -1667,6 +1667,25 @@ function mask(p,n,t){
  g.save();g.clip(p);bg(n,t);g.restore()
 }
 
+// Cache the four spiral designs at device resolution for the falling sweep.
+const drops=[]
+function drop(id){
+ if(!drops[id]){
+  const tile=document.createElement('canvas')
+  tile.width=224;tile.height=160
+  const c=tile.getContext('2d')
+  c.setTransform(8,0,0,8,112,80)
+  const dot=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+  const grad=(y,h,a,b)=>{const f=c.createLinearGradient(0,y,0,y+h);f.addColorStop(0,a);f.addColorStop(1,b);return f}
+   let [light,d]=[['#ff7bb7','#dc3166'],['#6cecd5','#18a59d'],['#ffce62','#ee761c'],['#c598ff','#8754c6']][id]
+   dot(0,.6,8.5,d);dot(0,0,8.3,'#fff3d6');dot(0,0,7.6,grad(-7,14,light,d))
+   c.beginPath();for(let z=0;z<80;z++){let b=z*.18;c.lineTo(Math.cos(b)*z*.087,Math.sin(b)*z*.087)}
+   c.strokeStyle='#fff5de';c.lineWidth=1.38;c.stroke();dot(-3,-4,1.34,'#fff')
+  
+  drops[id]=tile
+ }
+ g.drawImage(drops[id],-14,-10,28,20)
+}
 function candy(u,t){
  const y=10+486*ease((u-.18)/.61)
 
@@ -1680,12 +1699,8 @@ function candy(u,t){
   const x=32+k*42+Math.sin(j*94)*12+12*Math.sin(5*a+j),s=1.55+rand(j+90)*1.27
   g.save();g.translate(x,h);g.rotate(j+(j%2?-1:1)*a*3.7);g.scale(s,s)
   if(j%3===0)bonbon()
-  else{
-   let [c,d]=[['#ff7bb7','#dc3166'],['#6cecd5','#18a59d'],['#ffce62','#ee761c'],['#c598ff','#8754c6']][j%4]
-   dot(0,.6,8.5,d);dot(0,0,8.3,'#fff3d6');dot(0,0,7.6,grad(-7,14,c,d))
-   g.beginPath();for(let z=0;z<80;z++){let b=z*.18;g.lineTo(Math.cos(b)*z*.087,Math.sin(b)*z*.087)}
-   g.strokeStyle='#fff5de';g.lineWidth=1.38;g.stroke();dot(-3,-4,1.34,'#fff')
-  }g.restore()
+  else drop(j%4)
+  g.restore()
  }
 }
 function steam(u,t){
