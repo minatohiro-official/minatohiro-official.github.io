@@ -301,6 +301,25 @@ showForecast=function(){
  if(t>=20.05&&state.level<Math.min(item.rank,5))candyCue(item,'scene3',5)
  if(t>=(teaRoute(active)?24.82:active.seconds-3.25))progressCandy('finish')
 }
+// A final miss enters normal once, either immediately or after the last queued GO.
+const priorEnterMode=enterMode
+enterMode=function(next){
+ const leaving=next==='normal'&&(mode==='rush'||mode==='lt')
+ priorEnterMode(next)
+ if(leaving){
+  power=.56
+  if(id!=null){
+   const pointer=id
+   id=null;held=locked
+   if(cv.hasPointerCapture(pointer))cv.releasePointerCapture(pointer)
+  }
+ }
+}
+const previousLabel=label
+label=function(text,...args){
+ if(report&&!report.checking&&power>=.22&&power<.84&&text==='◀  左打ちに戻そう')text='◀  左打ちに戻りました'
+ return previousLabel(text,...args)
+}
 advance=function(){
  if(report)return
  if(bonus){roundTick();return}
@@ -540,14 +559,8 @@ scoreCue=function(){
   const p=t-(r.fast?rightAt(r)-.22:4.5)
   if(p>=0)return ['live','bells',.92367347+(r.fast?21.9:0)+p,r.fast?.34:p<20.5?(talk?.25:.63):(talk?.16:p>29?.23:.405),r]
  }
- if(report){
-  if(!report.winner){
-   const jingle=payoutMusic('goal',clock-report.at-1.65,report,talk)
-   if(jingle)return jingle
-  }
-  const gain=talk?.25:.37
-  return sceneSong('rush',gain)||['rush','fantasy',.50+clock-report.owner,gain,report.owner]
- }
+ // Leave silence around the result fanfare, including unloaded and revival paths.
+ if(report)return report.winner?null:payoutMusic('goal',clock-report.at-1.65,report,talk)
  if(mode==='rush'||mode==='lt'){
   const gain=talk?.25:r?.kind&&!quietRush()?.335:.40
   return sceneSong('rush',gain)||['rush','fantasy',.50+clock-enteredAt,gain,enteredAt]
@@ -572,7 +585,7 @@ mixMusic=function(){
  if(options.open)return
  if(!sound||!bus||sound.state!=='running'){endSong();return}
  let cue=specialMusic()?null:scoreCue()
- if(!cue){endSong();return}
+ if(!cue){endSong(report?sound.currentTime+.045:sound.currentTime);return}
  let [part,key,time,level,owner]=cue
  if(oddCue(4)&&active.seconds-remaining/240<1.11)level=0
  if(verdictOpen())level*=.71
@@ -1313,7 +1326,7 @@ lcd=function(){
   ribbonText(previous?.mode==='final'?'決戦終了':'RUSH 終了',160,22)
   const ns=previous.digits.split('-').map(Number)
   for(let i=0;i<3;i++)drawOne(previous,0,i,ns[i],0,{scale:1.05,z:0,gap:61,y:218,open:1,height:65,stretch:0})
-  plaque('左打ちに戻そう',264);g.restore();return
+  plaque(power>=.22&&power<.84?'左打ち':'左打ちに戻そう',264);g.restore();return
  }
  let r=active||previous||{digits:'1-2-3',kind:0,seconds:6}
  let t=r.seconds-(active?remaining/240:0),p=phase(r,t),ns=r.digits.split('-').map(Number)
@@ -2047,6 +2060,16 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   return ['stage',key,start,cue[3]*.82,show.room]
  }
  updateTrackFooter=function(){
+  if(report&&songTrack?.part!=='goal'){
+   const status=report.checking&&!report.winner?'残保留を確認中':'リザルト'
+   if(footerState!==status){
+    footerState=status;trackFooter.classList.remove('special')
+    trackFooter.firstElementChild.textContent=status
+    trackFooter.children[1].textContent=''
+    trackFooter.lastElementChild.textContent=''
+   }
+   return
+  }
   if(songTrack?.key==='payout'){
    const part=songTrack.part
    if(footerState!==part){
@@ -2436,6 +2459,7 @@ document.addEventListener('DOMContentLoaded',function sweetSession(){
   s.rotors.forEach((v,i)=>Object.assign(rotors[i],v))
   wrapping.splice(0,wrapping.length,...s.wrapping);reserve.splice(0,reserve.length,...s.reserve)
   stageState.write(s.stage)
+  if(report&&!report.checking&&!report.winner&&mode==='normal'&&power>=.84)power=.56
   magic?.inputs.clear();stopFiring();pickDrag=null;normalPlay=manual=true;demoTime=0
   idleSince=clock;prev=performance.now();acc=0;lastVoiceEnd=quietUntil=-1
   if(series?.secretOpen||mode==='lt'||bonus?.award.next==='lt')prepareMusic('shii')
