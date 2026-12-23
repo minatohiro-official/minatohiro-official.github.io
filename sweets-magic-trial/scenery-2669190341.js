@@ -3277,6 +3277,29 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
  #smList div{display:grid;grid-template-columns:54px 1fr auto;gap:6px;text-align:left;align-items:center;border-bottom:1px solid #f3dfe3;min-height:40px;padding:5px 10px;font-size:13px}
  #smList span{overflow-wrap:anywhere}#smList div:nth-child(-n+3) b{color:#ad6303}
  #smList .mine{background:#ffebbd}#smBox #smSelf{background:#641534;color:#fff1ba;padding:10px;border-radius:12px;font-size:15px;font-weight:bold}
+ #smBox{padding:7px 12px 12px;border:2px solid #f8cd79;box-shadow:inset 0 0 0 3px #fffcf2,0 12px 42px #33061e80}
+ #smStats h2{position:relative;isolation:isolate;overflow:hidden;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-right:30%;border-radius:17px;border:2px solid #f7c56a;background:radial-gradient(ellipse at 77% 65%,#ffa9bf 0,transparent 44%),linear-gradient(120deg,#5a0d37,#b12457 66%,#ed6493);box-shadow:inset 0 0 0 2px #fff0ba9c;margin:5px 0 9px}
+ #smStats h2:before,#smStats h2:after{content:'✦';position:absolute;color:#fff5a8;font-size:18px;left:1%;top:13%;text-shadow:16px 45px 0 #ffdb84,178px 6px 0 #fff7b2}
+ #smStats h2:after{left:auto;right:1%;top:55%;font-size:15px}
+ #smStats h2 img{position:absolute;right:-2%;top:3px;width:36%;height:auto;filter:drop-shadow(0 1px 2px #85103f66);z-index:-1}
+ #smStats h2 small{font:700 10px/1.4 system-ui;letter-spacing:.19em;color:#fff2d2}
+ #smStats h2 strong{font:italic 1000 clamp(28px,9vw,39px)/1.15 Georgia,serif;color:#ffe596;text-shadow:0 1px #fffad5,0 3px #8f4107,0 5px 6px #591329}
+ #smStats h2 em{font:700 11px/1.5 system-ui;letter-spacing:.26em;color:white}
+ #smBox #smSelf{background:linear-gradient(125deg,#54112e,#a02355 55%,#54112e) padding-box,linear-gradient(115deg,#af650e,#ffe59b,#fffcda,#dd982d,#fff3bf,#a95a02) border-box;border:3px solid transparent;box-shadow:inset 0 0 0 1px #fff1a3,0 2px 4px #7f223226;border-radius:16px;color:#fff3bc;font-size:16px;font-variant-numeric:tabular-nums}
+ #smSelf:before,#smSelf:after{content:'✦';font-size:12px;margin:0 7px;color:#ffdd85}
+ #smBox #smList{max-height:min(32dvh,261px);scrollbar-width:thin}
+ #smList:not(:empty){border:1px solid #edc999}
+ #smList div{grid-template-columns:62px minmax(0,1fr) auto;gap:5px;min-height:43px;padding:4px 8px;color:#66223e;font-variant-numeric:tabular-nums}
+ #smList b{display:flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap}
+ #smList b svg{flex:none;width:25px;height:24px}
+ #smList .medal1{background:linear-gradient(110deg,#ffe9aa,#fff7de 65%,#fff1c9)}
+ #smList .medal2{background:linear-gradient(110deg,#e0e8f7,#f7f9ff)}
+ #smList .medal3{background:linear-gradient(110deg,#fad5bd,#fff5e8)}
+ #smList div.medal1 b{color:#8f4807}#smList div.medal2 b{color:#526280}#smList div.medal3 b{color:#904325}
+ #smList div.mine{box-shadow:inset 0 0 0 2px #d99122;background:#fff0c6}
+ #smBox #smExample{color:#fff;background:#8d214d;font-weight:bold;padding:5px;border-radius:10px}
+ #smBox #smList:empty{display:none}
+ @media(max-height:720px){#smStats h2{height:76px}#smStats h2 img{width:31%;right:1%}#smBox #smList{max-height:26dvh}}
  #smBox #smStatus{color:#96234a}#smBox #smEnd{margin-top:9px}
  `
  document.head.append(css)
@@ -3288,7 +3311,7 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
  musicOpen.after(menu)
  const d=document.createElement('dialog');d.id='smBox';d.setAttribute('aria-label','ランキングとリザルト')
  d.innerHTML=`<nav><button id="smBoard">ランキング</button><button id="smLast">リザルト</button></nav>
- <section id="smStats"><h2>TOP 100</h2><nav id="smTabs"><button>連チャン</button><button>一撃出玉</button><button>月間出玉</button></nav>
+ <section id="smStats"><h2><img id="smMascot" alt=""><small>SWEETS MAGIC</small><strong>TOP 100</strong><em>ランキング</em></h2><p id="smExample" hidden>表示見本　架空のスコアです</p><nav id="smTabs"><button>連チャン</button><button>一撃出玉</button><button>月間出玉</button></nav>
  <p id="smWhen"></p><p id="smSelf"></p><div id="smList"></div>
  <p id="smStatus" role="status"></p>
  <form><input aria-label="公開ニックネーム" autocomplete="off" placeholder="ニックネーム" maxlength="12" required><button>参加する</button></form>
@@ -3347,7 +3370,18 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
   el('Hint').textContent=(ok?'「画像を共有」でXを選べます。':'')+'「Xで投稿」は文章とリンクのみ。画像は保存して添付できます。'
  }
  el('Send').onclick=async()=>{try{await navigator.share(photo)}catch(e){if(e.name!=='AbortError')el('Hint').textContent='画像を保存して、Xの投稿画面で添付してください。'}}
+ el('Mascot').src=arts[2].src
+ let sample=location.hash==='#rank-sample'
+ function crown(place){
+  const [edge,shine,base]=[['#9a5106','#fff995','#f5ae08'],['#536380','#f9fdff','#9daeca'],['#853910','#ffdeb0','#d57d44']][place-1]
+  return '<svg aria-hidden="true" viewBox="0 0 32 28" stroke-linejoin="round" stroke="'+edge+'" stroke-width="1.35"><path fill="'+base+'" d="M3 7l7 6L16 3l6 10 7-6-3 14H6Z"/><path fill="'+shine+'" stroke="none" d="M5 10l5 5 6-10 6 10 5-5-2 7H7Z"/><g fill="'+shine+'"><circle cx="3" cy="6" r="2"/><circle cx="16" cy="3" r="2.3"/><circle cx="29" cy="6" r="2"/><rect x="5" y="21" width="22" height="4" rx="2"/></g><path fill="#cf2354" d="M16 11l3 4-3 4-3-4Z"/></svg>'
+ }
+ function mock(){
+  const rows=['いちごミルク','ショコラ','マカロン','あなた','プリン','キャンディ'].map((name,i)=>({name,mine:i===3,pos:i+1,score:[[42,36,29,24,19,16],[41200,35600,27500,21800,15700,12800],[126800,98700,86300,72800,62100,51000]][category][i]}))
+  return {rows,month:'月間',self:4,score:rows[3].score}
+ }
  function profile(){
+  if(sample){form.hidden=true;el("Pause").hidden=true;el("Example").hidden=false;return}
   name.value=state.name;form.querySelector('button').textContent=state.name?'名前を更新':'参加する'
   el('Pause').hidden=!state.name
   el('Note').textContent=state.name?'この端末で以降の確定結果を自動登録。停止後も登録済みの順位は残ります。':'参加すると名前とスコアが公開されます。直近の確定結果と以降の記録をこのブラウザから自動登録します。'
@@ -3360,9 +3394,11 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
   if(!data.rows.length)list.textContent='まだ記録がありません'
   for(const r of data.rows){
    const row=document.createElement('div')
-   if(r.mine)row.className='mine'
+   row.className=(r.pos<=3?'medal'+r.pos:'')+(r.mine?' mine':'')
    for(const [tag,value] of [['b',r.pos+'位'],['span',r.name],['strong',score(r.score)]]){
-    const cell=document.createElement(tag);cell.textContent=value;row.append(cell)
+    const cell=document.createElement(tag);cell.textContent=value
+    if(tag==='b'&&r.pos>=1&&r.pos<=3)cell.insertAdjacentHTML('afterbegin',crown(r.pos))
+    row.append(cell)
    }
    list.append(row)
   }
@@ -3388,6 +3424,7 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
   el('List').replaceChildren();el('When').textContent='';el('Self').textContent='集計中…'
   el('Status').textContent=''
   try{
+   if(sample){render(mock());return}
    const data=await query(category,!!state.name)
    if(v!==version)return
    render(data);el('Status').textContent=storage?'':'このブラウザでは記録を保存できません。'
@@ -3451,6 +3488,7 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
   const showResult=!!(normalPlay&&report?.saved&&report.boardId===state.last?.id&&!report.checking&&!report.winner&&clock-report.at>=1.65)
   if(entry.hidden===showResult)entry.hidden=!showResult
  }
+ if(sample){open(false);d.addEventListener('close',()=>{sample=false;form.hidden=false;el('Example').hidden=true;history.replaceState(null,'',location.pathname+location.search);sync()},{once:true})}
  window.addEventListener('online',sync)
  sync()
 },{once:true})
