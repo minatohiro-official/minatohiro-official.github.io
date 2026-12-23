@@ -1301,6 +1301,12 @@ lcd=function(){
   else roundPanel()
   return
  }
+ if(!pendingV&&!active&&rush&&['rush','lt'].includes(mode)&&currentStyle()===show.style&&reserve.length&&previous?.mode===mode&&!previous.hit&&clock-shiftAt<.05){
+  // Keep the same scene through the single tick between queued turns.
+  g.save();panel();g.clip()
+  rushLCD(previous,previous.seconds,phase(previous,previous.seconds),previous.digits.split('-').map(Number))
+  g.restore();return
+ }
  if(pendingV||mode==='final'||rush&&!active){modeScreen();return}
  if(!active&&clock-returnAt<1.65){
   g.save();panel();g.clip();backdrop(clock,0)
@@ -2515,12 +2521,10 @@ document.addEventListener('DOMContentLoaded',function sweetSession(){
 document.addEventListener('DOMContentLoaded',function liveFinale(){
 rushLCD=function(r,t,p,ns){
  const lt=mode==='lt',v=clock-enteredAt,style=show.style,a=t-rightAt(r),sp=p.reach&&r.kind>=3
- const name=showNames[style]
  const beat=songTrack?.part==='rush'?songTrack.offset+Math.max(0,sound.currentTime-songTrack.begin):v
  rushBackdrop(style,lt,v,beat)
  if(style===5){
   nightVeil('#1d0d36',.38)
-  placard('サイレント',180,109,147,'#39224c',12)
   // Keep the same stop values; hide the match until the last fraction of a second.
   const layout={scale:1.24,gap:72,y:206,height:131,open:0,z:0,stretch:1}
   const plain={...r,kind:0},end=r.seconds-.55
@@ -2544,15 +2548,12 @@ rushLCD=function(r,t,p,ns){
  const tone=lt?'#8b2755':'#065778'
  
  const band=(rush===1&&p.reach&&[0,1,6].includes(style)||sp&&[0,1,4,6].includes(style)||style===2&&show.fired)&&!p.end
- let title=lt?'SWEETS LIVE':'SWEETS RUSH'
- if(rush<=3)title=rush===1?'LAST CHANCE':name
- if(rush!==1&&p.reach&&!sp&&style===0)title='リーチ！'
- if(style===2&&!show.fired)placard(name,180,106,135,tone,12)
- else if(!p.end&&!band&&style!==2){
-  placard(title,174,106,137,tone,12.6)
-  if(title!==name&&!(style===6&&rushLamp())&&(!p.reach||style!==0))label(name,180,128,10.8,'#fff')
+ // The fixed HUD owns mode and count. Reserve this row for actual cues.
+ if(!p.end&&!band){
+  if(style===6&&rushLamp())placard('先バレ！',180,109,109,'#ba0832',12)
+  else if(style===0&&p.reach)placard('リーチ！',180,106,137,tone,12.6)
+  else if(rush===1&&[0,1,6].includes(style))placard('LAST CHANCE',180,106,137,tone,12.6)
  }
- if(rushLamp()&&!p.end&&!band&&style===6)placard('先バレ！',180,129,109,'#ba0832',12)
 
  if(band){
   const col=r.heat===2?'#b46006':r.heat?'#bf1837':tone
@@ -2574,7 +2575,7 @@ rushLCD=function(r,t,p,ns){
    if(show.fired)nightFill(grad(146,135,'#79073700','#96145e4f','#83255724'))
   }else if(style===6){
    const lit=rushSignals.has(r)
-   placard(lit?'先バレ！':'SWEETS RUSH',180,107,148,lit?'#b00029':tone,14)
+   if(lit)placard('先バレ！',180,107,148,'#b00029',14)
    g.save();g.translate(180,164);g.scale(1.9,1.9);bonbon(lit?.9:.16);if(lit)heart(0,0,6,'#ff0639');g.restore()
   }else{
    placard(show.taps===6?'チャージ完了！':'ハートを集めて！',180,108,138,col)
@@ -2617,7 +2618,6 @@ modeScreen=function(){
  }else{
   const lt=mode==='lt'
   if(currentStyle()===2){
-   shiiMarquee(lt)
    placard('右打ちで GO を狙おう',180,244,155,'#8c154a',12)
    g.restore();return
   }
@@ -2738,7 +2738,7 @@ modeScreen=function(){
     }
     rim(u,lt?foil(u):gold(86,235),.82*(1-ease((u-1.4)/.7)))
    }
-  }else if(active&&rush>0){
+  }else if(rush>0){
    const y=82
    box(122,y-10,116,20,10,gold(y-10,20))
    box(123.4,y-8.6,113.2,17.2,9,lt?'#571859':'#0b3856')
@@ -2876,7 +2876,7 @@ rushLCD=function(r,t,p,ns){
   if(a>.43&&a<1.39)for(const s of [-1,1])jewelBurst(180+s*115,186,a-.43,80,'#ffcf66',14)
   if(a<.52)nightVeil('#11031e',1-ease((a-.16)/.36))
   if(a>1.35)wings(a,258,ease((a-1.35)/1.15))
-  if(a>1.5)ltStamp('SWEETS LIVE',180,241,19,1+.29*(1-ease((a-1.5)/.38)),a,true)
+  if(a>1.5)ltStamp('SWEETS LT',180,241,19,1+.29*(1-ease((a-1.5)/.38)),a,true)
   rim(a,gold(86,240),.83)
  }else{
   portraitScene(arts[0],175,530+115*ease(u/.88),-13)
