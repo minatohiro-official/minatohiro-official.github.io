@@ -1,0 +1,18 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>スイーツマジック</title>
+<body style="background:#361426;color:#ffebcc;text-align:center;font:16px system-ui;padding-top:30vh">
+<p>スイーツマジックを読み込み中…</p>
+<script>
+(async()=>{
+ try{
+  const res=await fetch('./index.html')
+  if(!res.ok)throw Error()
+  const html=await res.text()
+  const v=encodeURIComponent(new URLSearchParams(location.search).get('v')||'b5fefe6')
+  const page=html.replace('src="./scenery-2669190341.js"', 'src="./scenery-2669190341.js?v='+v+'"')
+  if(!page.includes('id="playField"'))throw Error()
+  document.open()
+  document.write(page)
+  document.close()
+ }catch{location.replace('./index.html'+location.search+location.hash)}
+})()
+</script></body></html>
