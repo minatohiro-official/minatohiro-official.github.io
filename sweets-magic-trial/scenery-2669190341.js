@@ -3245,3 +3245,212 @@ document.addEventListener('DOMContentLoaded',function reopenMode(){
   label('でモード変更',199,326,11.3,'#fff9eb',67)
  }
 },{once:true})
+
+document.addEventListener('DOMContentLoaded',function sweetsRecords(){
+ if(!document.querySelector('header')?.nodeType)return
+ const key='sweets.records.1',game='https://minatohiro-official.github.io/sweets-magic-trial/',fmt=n=>n.toLocaleString('ja-JP')
+ const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))
+ let state={},storage=true
+ try{state=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+ if(!state?.token)state={token:uuid(),pending:[],name:'',last:null}
+ function save(){try{localStorage.setItem(key,JSON.stringify(state));storage=true}catch{storage=false}}
+ const css=document.createElement('style')
+ css.textContent=`
+ #smEntry[hidden],#smMenu[hidden],#smBox [hidden],#playOptions:has(#musicOpen[hidden]) #smMenu{display:none!important}
+ header:has(#smEntry:not([hidden])) #caption{display:none}
+ #smEntry{display:flex;gap:4px;flex:1}
+ #smEntry button{flex:1;padding:0 5px;font-size:clamp(11px,3.5cqw,14px);color:#5e1934;background:linear-gradient(#fffadd,#ffc977)}
+ #smEntry button:first-child,#smBox .dark{background:#291525;color:#fff}
+ #smBox{width:min(94vw,393px);padding:16px 13px 12px;background:linear-gradient(#fff3de,#fff6f7);overflow:auto;overscroll-behavior:contain;max-height:91dvh;border-radius:24px;text-align:center}
+ #smBox *{box-sizing:border-box}
+ #smBox button,#smBox a{display:flex;justify-content:center;align-items:center;min-height:42px;font-size:14px;border-radius:14px;padding:5px 8px;font-weight:bold;text-decoration:none}
+ #smBox button:disabled{opacity:.6}
+ #smBox nav,#smBox form,.smRow{display:flex;gap:5px;margin:7px 0}
+ #smBox nav button,#smBox form button{flex:1;white-space:nowrap;font-size:13px}
+ #smBox nav button[aria-pressed=true],#smBox .wine{background:linear-gradient(#ad3962,#731639);color:#fff5de;border-color:#91224b}
+ #smBox input{width:60%;min-width:0;border:1px solid #e0a399;border-radius:12px;padding:7px;font:16px "Hiragino Sans","Noto Sans CJK JP",sans-serif;color:#511432}
+ #smBox h2{margin-bottom:9px}#smBox p{font-size:12px;line-height:1.55;margin:6px 0}
+ #smBox .smRow>*{flex:1;min-width:0}
+ #smBox a{background:#ffda99;color:#581c35}
+ #smPic{display:block;max-height:39dvh;max-width:100%;margin:auto;border-radius:16px}
+ #smBox #smList{max-height:34dvh;overflow:auto;background:#fffdf9;border-radius:13px}
+ #smList div{display:grid;grid-template-columns:54px 1fr auto;gap:6px;text-align:left;align-items:center;border-bottom:1px solid #f3dfe3;min-height:40px;padding:5px 10px;font-size:13px}
+ #smList span{overflow-wrap:anywhere}#smList div:nth-child(-n+3) b{color:#ad6303}
+ #smList .mine{background:#ffebbd}#smBox #smSelf{background:#641534;color:#fff1ba;padding:10px;border-radius:12px;font-size:15px;font-weight:bold}
+ #smBox #smStatus{color:#96234a}#smBox #smEnd{margin-top:9px}
+ `
+ document.head.append(css)
+ const entry=document.createElement('div');entry.id='smEntry';entry.hidden=true
+ entry.innerHTML='<button>Xでシェア</button><button>ランキング</button>'
+ caption.after(entry)
+ const menu=document.createElement('button');menu.className='pick';menu.id='smMenu'
+ menu.innerHTML='<strong>ランキング・リザルト</strong><small>TOP100 ／ 前回の結果をシェア</small>'
+ musicOpen.after(menu)
+ const d=document.createElement('dialog');d.id='smBox';d.setAttribute('aria-label','ランキングとリザルト')
+ d.innerHTML=`<nav><button id="smBoard">ランキング</button><button id="smLast">リザルト</button></nav>
+ <section id="smStats"><h2>TOP 100</h2><nav id="smTabs"><button>連チャン</button><button>一撃出玉</button><button>月間出玉</button></nav>
+ <p id="smWhen"></p><p id="smSelf"></p><div id="smList"></div>
+ <p id="smStatus" role="status"></p>
+ <form><input aria-label="公開ニックネーム" autocomplete="off" placeholder="ニックネーム" maxlength="12" required><button>参加する</button></form>
+ <p id="smNote"></p><button id="smPause">自動登録を停止</button></section>
+ <section id="smResult"><p id="smNone">通常プレイでRUSHまたはLTが終わると、<br>ここから結果をシェアできます。</p>
+ <div id="smActions"><img id="smPic" alt="前回のリザルト">
+ <p id="smText"></p><button id="smSend" class="dark">画像を共有</button>
+ <div class="smRow"><a id="smX" target="_blank" rel="noopener noreferrer">Xで投稿</a><a id="smSave" download="sweets-result.png">画像を保存</a></div>
+ <p id="smHint"></p></div></section><button id="smEnd" class="wine">閉じる</button>`
+ document.body.append(d)
+ const el=id=>d.querySelector('#sm'+id),form=d.querySelector('form'),name=form.querySelector('input'),tabs=[...el('Tabs').children]
+ let category=0,version=0,direct=false,photo=null,waiting=false
+ const title=r=>r.lt?'SWEETS LT':'SWEETS RUSH'
+ const summary=r=>title(r)+'　'+fmt(r.hits)+'連　'+fmt(r.balls)+'玉'
+ function picture(r){
+  const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1080
+  const c=canvas.getContext('2d'),bg=c.createLinearGradient(0,0,0,1080)
+  bg.addColorStop(0,r.lt?'#431452':'#861d50');bg.addColorStop(1,'#490e2a')
+  c.fillStyle=bg;c.fillRect(0,0,1080,1080)
+  const art=resultPhoto.naturalWidth?resultPhoto:arts[4]
+  if(art.naturalWidth){
+   c.save();c.beginPath();c.roundRect(34,32,1012,1016,70);c.clip()
+   c.fillStyle='#ffdde8';c.fillRect(0,0,1080,1080)
+   c.drawImage(art,68,40,1320,1320*art.naturalHeight/art.naturalWidth)
+   const v=c.createLinearGradient(0,0,0,1080)
+   v.addColorStop(0,'#430b38e8');v.addColorStop(.24,'#71003100');v.addColorStop(.43,'#71003100');v.addColorStop(.7,'#590c37ef');v.addColorStop(1,'#3d0a2e')
+   c.fillStyle=v;c.fillRect(0,0,1080,1080);c.restore()
+  }
+  c.strokeStyle='#ffe495';c.lineWidth=9;c.beginPath();c.roundRect(34,32,1012,1016,70);c.stroke()
+  function text(s,x,y,size,color,limit){
+   c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
+   c.font='900 '+size+'px "Hiragino Sans","Noto Sans CJK JP",sans-serif';c.lineWidth=Math.max(5,size*.085);c.strokeStyle='#701335';c.strokeText(s,x,y,limit);c.fillStyle=color;c.fillText(s,x,y,limit)
+  }
+  text('しぃのスイーツマジック',540,112,56,'#fff3da',890)
+  text(title(r),277,300,53,'#fff1a2',400)
+  text(fmt(r.hits)+'連',275,444,148,'#fff',414)
+  if(r.best)text('自己ベスト更新！',275,575,42,'#fff4a3',396)
+  const gold=c.createLinearGradient(0,710,0,872)
+  ;['#fff7c3','#ffdb69','#fff7c7','#f7a525','#ffd65d'].forEach((x,i)=>gold.addColorStop(i/4,x))
+  text('総払出玉数',540,654,42,'#fff',560)
+  text(fmt(r.balls)+' 玉',540,800,186,gold,906)
+  text('#しぃのスイーツマジック',540,973,39,'#ffe8c3',860)
+  return canvas.toDataURL('image/png')
+ }
+ function share(){
+  const r=state.last
+  el('None').hidden=!!r;el('Actions').hidden=!r
+  if(!r)return
+  const message='🍰 しぃのスイーツマジック\n'+summary(r)+'獲得！'+(r.best?'\n🏆 自己ベスト更新！':'')+'\n#しぃのスイーツマジック'
+  el('Text').textContent=summary(r);el('X').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(message)+'&url='+encodeURIComponent(game)
+  const src=picture(r);el('Pic').src=el('Save').href=src
+  const bytes=Uint8Array.from(atob(src.split(',')[1]),x=>x.charCodeAt(0))
+  photo={files:[new File([bytes],'sweets-result.png',{type:'image/png'})],text:message+'\n'+game}
+  const ok=!!(navigator.share&&navigator.canShare?.({files:photo.files}))
+  el('Send').hidden=!ok
+  el('Hint').textContent=(ok?'「画像を共有」でXを選べます。':'')+'「Xで投稿」は文章とリンクのみ。画像は保存して添付できます。'
+ }
+ el('Send').onclick=async()=>{try{await navigator.share(photo)}catch(e){if(e.name!=='AbortError')el('Hint').textContent='画像を保存して、Xの投稿画面で添付してください。'}}
+ function profile(){
+  name.value=state.name;form.querySelector('button').textContent=state.name?'名前を更新':'参加する'
+  el('Pause').hidden=!state.name
+  el('Note').textContent=state.name?'この端末で以降の確定結果を自動登録。停止後も登録済みの順位は残ります。':'参加すると名前とスコアが公開されます。直近の確定結果と以降の記録をこのブラウザから自動登録します。'
+ }
+ function render(data){
+  const unit=category?' 玉':' 連',score=n=>fmt(n)+unit
+  el('When').textContent=category===2?data.month+'　日本時間・確定した総払出の合計':'歴代ベスト　'+(category?'1回のリザルトの総払出':'1回のリザルトの大当たり回数')
+  el('Self').textContent=data.self?'あなた　'+data.self+'位　'+score(data.score):'あなた　記録なし'
+  const list=el('List');list.replaceChildren();list.scrollTop=0
+  if(!data.rows.length)list.textContent='まだ記録がありません'
+  for(const r of data.rows){
+   const row=document.createElement('div')
+   if(r.mine)row.className='mine'
+   for(const [tag,value] of [['b',r.pos+'位'],['span',r.name],['strong',score(r.score)]]){
+    const cell=document.createElement(tag);cell.textContent=value;row.append(cell)
+   }
+   list.append(row)
+  }
+ }
+ async function query(tab,send){
+  const pack=send?state.pending.slice(0,25):[]
+  const response=await fetch('https://sqtgtzouaodytpkapmqn.supabase.co/rest/v1/rpc/sweets_trial_board',{
+   method:'POST',headers:{apikey:'sb_publishable_nJIR_zrTyJArCVLRjlrQfQ__wvnmUag','Content-Type':'application/json'},
+   body:JSON.stringify({category:tab,k:state.token,nickname:send?state.name:null,results:pack}),
+   signal:AbortSignal.timeout?.(12000)
+  })
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(send&&pack.length){
+   if(data.saved!==pack.length)throw Error()
+   state.pending=state.pending.filter(x=>!pack.some(y=>y.id===x.id));save()
+  }
+  return data
+ }
+ async function refresh(){
+  const v=++version
+  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===category))
+  el('List').replaceChildren();el('When').textContent='';el('Self').textContent='集計中…'
+  el('Status').textContent=''
+  try{
+   const data=await query(category,!!state.name)
+   if(v!==version)return
+   render(data);el('Status').textContent=storage?'':'このブラウザでは記録を保存できません。'
+   if(state.name&&state.pending.length)refresh()
+  }catch{
+   if(v!==version)return
+   el('Self').textContent='通信できませんでした'
+   el('Status').textContent=(state.pending.length?'未送信の記録があります。':'')+'部門をタップして再試行してください。'
+  }
+ }
+ function queue(r){
+  if(r&&r.id!==state.sent&&!state.pending.some(x=>x.id===r.id)){
+   state.pending.push(r);state.sent=r.id
+  }
+ }
+ function sync(){
+  if(waiting||!state.name||!state.pending.length)return
+  waiting=true
+  query(0,true).then(()=>{waiting=false;sync()}).catch(()=>{waiting=false})
+ }
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const nickname=name.value.trim()
+  if(!nickname||/[<>\x00-\x1f]/.test(nickname)){el('Status').textContent='ニックネームを確認してください。';return}
+  state.name=nickname;queue(state.last);save();profile();refresh()
+ }
+ el('Pause').onclick=()=>{state.name='';state.pending=[];state.sent=null;save();profile();refresh()}
+ tabs.forEach((b,i)=>b.onclick=()=>{category=i;refresh()})
+ function view(result){
+  el('Stats').hidden=result;el('Result').hidden=!result
+  el('Board').setAttribute('aria-pressed',!result);el('Last').setAttribute('aria-pressed',result)
+  if(result)share();else{profile();refresh()}
+  d.scrollTop=0
+ }
+ function open(result){
+  direct=!options.open
+  if(direct)settingsBtn.onclick()
+  d.showModal();view(result)
+ }
+ el('Board').onclick=()=>view(false);el('Last').onclick=()=>view(true)
+ el('End').onclick=()=>d.close()
+ d.onclose=()=>{if(direct&&options.open)dismissOptions()}
+ entry.children[0].onclick=()=>open(true);entry.children[1].onclick=menu.onclick=()=>open(false)
+ const origStart=startBonus
+ startBonus=function(r){origStart(r);if(normalPlay&&series&&!series.boardId)series.boardId=uuid()}
+ const origRemember=rememberRun
+ rememberRun=function(r){
+  const saved=r?.saved
+  origRemember(r)
+  if(saved||!normalPlay||!r?.saved||r.winner||r.checking||r.balls<=0)return
+  const id=series?.boardId||uuid()
+  r.boardId=id
+  if(state.last?.id===id)return
+  state.last={id,hits:r.hits,balls:r.balls,lt:!!r.lt,best:!!r.best,ended:new Date().toISOString()}
+  if(state.name)queue(state.last)
+  save();sync()
+ }
+ const origNav=refreshNav
+ refreshNav=function(){
+  origNav()
+  const showResult=!!(normalPlay&&report?.saved&&report.boardId===state.last?.id&&!report.checking&&!report.winner&&clock-report.at>=1.65)
+  if(entry.hidden===showResult)entry.hidden=!showResult
+ }
+ window.addEventListener('online',sync)
+ sync()
+},{once:true})
