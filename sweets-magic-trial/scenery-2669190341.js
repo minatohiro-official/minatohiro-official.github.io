@@ -1,4 +1,5 @@
 const stageState={}
+let stageReel
 let pushChannel=null, pushVersion=0
 function finishPushVoice(){
  pushVersion++
@@ -2110,7 +2111,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
    const j=Math.round(pos)
    g.save();g.translate(180+36*(i-1),264)
    g.beginPath();g.rect(-16,-16,32,32);g.clip();g.translate(0,(pos-j)*32);g.scale(.34,.34)
-   for(let m=-1;m<=1;m++)symbol(((j-m-1)%9+9)%9+1,0,m*95)
+   for(let m=-1;m<=1;m++)stageReel(((j-m-1)%9+9)%9+1,m*95,r,t,i)
    g.restore()
   }
   g.restore()
@@ -2210,14 +2211,109 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
 },{once:true})
 
 document.addEventListener('DOMContentLoaded',()=>{
- const baseCard=drawOne
- drawOne=function(r,t,i,n,dy,layout){
-  if(!active||r.fast||r.kind===5||r!==active)return baseCard(r,t,i,n,dy,layout)
-  const stop=teaIntro()?[1.31,3.36,2.22][i]:[r.seconds===3?.95:2.1,r.seconds-.55,rightAt(r)][i]
-  g.save()
-  g.globalAlpha*=1-.3*ease(sat(t/.22))*ease(sat((stop-t)/.32))
-  baseCard(r,t,i,n,dy,layout)
-  g.restore()
+ const baseCard=drawOne,baseSymbol=symbol
+ // Composite the frame, backing and artwork once. Applying alpha to each
+ // separately would leave only 0.55^3 of the background visible.
+ const cards=new Map()
+ function paintCard(g,n,stretch){
+  function box(x,y,w,h,r,c){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+  function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  function line(x,y,u,v,w,c){g.lineCap='round';g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
+  function grad(y,h,...cols){let a=g.createLinearGradient(0,y,0,y+h);cols.forEach((c,i)=>a.addColorStop(i/(cols.length-1),c));return a}
+  function gold(y,h){return grad(y,h,'#ffefad','#c47b2f','#ffe8a5','#fff7d0','#b86322')}
+  function heart(x,y,r,c){
+   g.save();g.translate(x,y);g.scale(r,r);g.beginPath();g.moveTo(0,.84);g.bezierCurveTo(-2,-.5,-.57,-1.38,0,-.52);g.bezierCurveTo(.57,-1.38,2,-.5,0,.84);g.fillStyle=c;g.fill();g.restore()
+  }
+  function sparkle(x,y,r,c='#fffbe8'){
+   g.fillStyle=c;g.beginPath();g.moveTo(x,y-r*1.4)
+   g.quadraticCurveTo(x+r*.1,y-r*.12,x+r,y);g.quadraticCurveTo(x+r*.1,y+r*.12,x,y+r*1.4)
+   g.quadraticCurveTo(x-r*.1,y+r*.12,x-r,y);g.quadraticCurveTo(x-r*.1,y-r*.12,x,y-r*1.4);g.fill()
+  }
+  function symbol(n,x,y,stretch=1){
+   const asset=symbols[n-1]
+   if(!asset.naturalWidth)return
+   const odd=n%2,h=112/3+9.5*stretch
+   const trim=mode==='lt'&&rush?gold(y-h,2*h):odd?gold(y-h,2*h):grad(y-h,2*h,'#8590ac','#ebf8ff','#7285ac','#f4fbff','#7383aa')
+   box(x-28,y-h,56,2*h,7,trim)
+   box(x-26.5,y-h+1.5,53,2*h-3,6,grad(y-h,2*h,...(odd?['#631832','#bb6744','#53162f']:['#271d4b','#785187','#251e40'])))
+   for(let k of [-1,1]){
+    const v=y+k*(32+5*stretch)
+    const metal=odd?'#ffdc98':'#d3efff'
+    if(stretch>.01){
+     g.save();g.globalAlpha*=stretch;g.translate(x,v);g.scale(1,k)
+     g.beginPath();g.moveTo(-25,-5);g.quadraticCurveTo(-15,3,0,6);g.quadraticCurveTo(15,3,25,-5)
+     g.strokeStyle=metal;g.lineWidth=.62;g.stroke()
+     for(const side of [-1,1]){
+      sparkle(side*19,-.4,1.6,metal)
+      dot(side*11,5.1,.78,metal)
+     }
+     g.restore()
+    }
+    line(x-16,v,x-5,v,.8,trim);line(x+5,v,x+16,v,.8,trim)
+    heart(x,v,3+stretch,metal)
+   }
+   // The complete original illustration remains square at its native aspect.
+   g.drawImage(asset,x-28,y-28,56,56)
+   if(mode==='lt'&&rush){
+    g.strokeStyle=gold(-h,h*2);g.lineWidth=2;g.beginPath();g.roundRect(-27,-h+1,54,2*h-2,6);g.stroke()
+    for(const z of [-1,1]){sparkle(21*z,-h+6,3,'#ffef86');sparkle(-21*z,h-6,3,'#fff')}
+   }
+  }
+  symbol(n,0,0,stretch)
+ }
+ function reelSymbol(n,x,y,stretch=1){
+  if(!symbols[n-1]?.naturalWidth)return
+  const key=(mode==='lt'&&rush?9:0)+n
+  let item=cards.get(key)
+  if(!item){
+   const sheet=document.createElement('canvas')
+   sheet.width=240;sheet.height=400
+   const ctx=sheet.getContext('2d')
+   ctx.setTransform(4,0,0,4,120,200)
+   item={sheet,ctx};cards.set(key,item)
+  }
+  if(item.stretch!==stretch){
+   item.ctx.clearRect(-30,-50,60,100)
+   paintCard(item.ctx,n,stretch)
+   item.stretch=stretch
+  }
+  g.drawImage(item.sheet,x-30,y-50,60,100)
+ }
+ let compositing=false
+ // The full-rotation intro draws the three large cards directly.
+ const film=filmLCD
+ let filmCards=null
+ filmLCD=function(r,t,p,ns){
+  filmCards=p.end?null:{r,t,index:0}
+  try{return film(r,t,p,ns)}finally{filmCards=null}
+ }
+ symbol=function(...args){
+  if(compositing)return reelSymbol(...args)
+  if(!filmCards||filmCards.index>=3)return baseSymbol(...args)
+  const {r,t}=filmCards
+  const stop=[r.fast?r.seconds*.24:r.seconds===3?.95:2.1,r.seconds-.55,rightAt(r)][filmCards.index++]
+  g.save();g.globalAlpha*=opacity(t,stop)
+  try{reelSymbol(...args)}finally{g.restore()}
+ }
+ function opacity(t,stop){
+  const span=Math.min(1,stop/.75)
+  return 1-.55*ease(t/(.22*span))*ease((stop-t)/(.32*span))
+ }
+ drawOne=function(r,t,i,n,dy,layout,silentStop){
+  if(!active||(r!==active&&silentStop==null)||r.route==='final')return baseCard(r,t,i,n,dy,layout)
+  const stop=silentStop??(teaIntro()?[1.31,3.36,2.22][i]:
+   [r.fast?r.seconds*.24:r.seconds===3?.95:2.1,r.seconds-.55,rightAt(r)][i])
+  const alpha=opacity(t,stop)
+  if(alpha===1)return baseCard(r,t,i,n,dy,layout)
+  g.save();g.globalAlpha*=alpha
+  compositing=true
+  try{baseCard(r,t,i,n,dy,layout)}finally{compositing=false;g.restore()}
+ }
+ // Stage cutaways use miniature cards rather than drawOne.
+ stageReel=function(n,y,r,t,i){
+  const stop=[2.1,r.seconds-.55,rightAt(r)][i]
+  g.save();g.globalAlpha*=opacity(t,stop)
+  reelSymbol(n,0,y);g.restore()
  }
 })
 document.addEventListener('DOMContentLoaded',()=>{
@@ -2683,7 +2779,7 @@ rushLCD=function(r,t,p,ns){
    const q={...plain,seconds:i===1?r.seconds:stop/factor}
    const pos=p.end?ns[i]:forwardSymbol(q,t,i,ns,Number((previous?.digits||'1-2-3')[i*2]))
    const j=Math.round(pos)
-   drawOne(q,t,i,(j-1)%9+1,(pos-j)*94,layout)
+   drawOne(q,t,i,(j-1)%9+1,(pos-j)*94,layout,stop)
   }
   if(p.end&&r.hit)eventLayer(r,t,p)
   return
