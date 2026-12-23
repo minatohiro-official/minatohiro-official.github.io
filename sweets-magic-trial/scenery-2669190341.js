@@ -452,7 +452,8 @@ advance=function(){
   const stored=mode==='normal'?wrapping[0]?.spin:mode==='final'?duelTicket:reserve.shift()
   if(!stored)return
   // Pace of a non-reach can depend on the queue, never the result.
-  const seconds=mode==='normal'&&!stored.kind?(n>=3?3:6):stored.seconds
+  const seconds=show.trip?.seconds??(mode==='normal'&&!stored.kind?(n>=3?3:6):stored.seconds)
+  if(mode==='normal'&&normalPlay&&stageState.prepare(stored,seconds))return
   active=seconds===stored.seconds?stored:Object.freeze({...stored,seconds})
   active=presentSpin(active,wrapping[0])
   openShow(active)
@@ -488,6 +489,8 @@ step=function(){
  }
  refillIfEmpty()
  if(glassHold())return
+ // Keep ball physics, music and autosave live, but don't start the next ticket yet.
+ if(show.trip&&clock-show.trip.at<3.6-1e-7)return
  if(zoneStartLive())return
  showForecast()
  if(teaIntro()){showTick();if(!promoNow())teaRun();return}
@@ -498,7 +501,8 @@ step=function(){
  chargeTick()
  if(holdingSpokenResult()||!cueTickDue())return
  showTick()
- advance();magicTick();updateSweetness();questChime();cue();impact();fxSound();talk();armVerdict();watchBreak()
+ advance();if(show.trip)return
+ magicTick();updateSweetness();questChime();cue();impact();fxSound();talk();armVerdict();watchBreak()
  if(active&&!teaIntro())productionTick(active,active.seconds*240-remaining)
 }
 fxSound=function(){
@@ -1534,11 +1538,11 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
  arrivalTone=n=>colors[n]||baseTone(n)
  const baseOpen=openShow,baseReset=resetShow
  let home=0,turns=0,nightHint=false
- resetShow=function(){baseReset();home=0;turns=0;nightHint=false}
- openShow=function(r){
+ resetShow=function(){baseReset();show.trip=null;home=0;turns=0;nightHint=false}
+ // Stage selection runs once, even if the session resumes mid-transition.
+ stageState.prepare=function(r,seconds){
+  if(show.trip)return clock-show.trip.at<3.6-1e-7
   const old=show.room,encore=show.encore
-  baseOpen(r)
-  if(r.fast||!normalPlay)return
   // Never draw another random number or change tickets, payouts, or timing.
   const u=(r.flair*127)%1
   turns++
@@ -1549,6 +1553,18 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   const next=wrapping.slice(1).find(item=>item?.spin?.place===3&&reveals.get(item)?.enabled)
   nightHint=!!next&&!r.place&&!encore&&forecastEnabled(next.rank)&&u<.62
   const room=encore?6:r.place||(nightHint?3:home)
+  if(old!==room&&[0,1,2,7].includes(room)){
+   show.trip={from:old,to:room,at:clock,seconds}
+   return true
+  }
+  return false
+ }
+ openShow=function(r){
+  const old=show.room,encore=show.encore
+  baseOpen(r)
+  if(r.fast||!normalPlay)return
+  const room=show.trip?.to??(encore?6:r.place||(nightHint?3:home))
+  show.trip=null
   show.room=room;show.arrival=null;show.arrivalDelay=0;show.arrivalCompact=false
   if(old!==room){
    show.change=clock;show.arrival=r
@@ -1639,6 +1655,189 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
    sparkle(x,y,1.9+1.45*Math.sin(t*2+x),'#fff')
   }
   return true
+ }
+ // Four ordinary stage wipes and the original Shii title artwork.
+ {
+const rand=i=>((Math.sin(i*17.273+2)*3414.52)%1+1)%1
+function bg(n,t){
+ if(n===2)candyLand(t);else if(n===7)chocolateRoom();else roomLight(n,t)
+ if(n!==7)nightVeil(grad(264,100,'#82245100','#50133065'),1)
+}
+function mask(p,n,t){
+ g.save();g.clip(p);bg(n,t);g.restore()
+}
+
+function candy(u,t){
+ const y=10+486*ease((u-.18)/.61)
+
+ g.save();g.globalAlpha=ease((u-.28)/.4);bg(2,t);g.restore()
+ const haze=grad(y-115,230,'#fff3ee00','#fff3eeda','#fff3ee00')
+ nightVeil(haze,Math.sin(u*Math.PI))
+ for(let j=0;j<48;j++){
+  const k=j%8,r=Math.floor(j/8),a=sat((u-.031*r-.07*rand(j))/.755)
+  const h=-60+725*(.42*a+.58*a*a)+r*3
+  if(h<22||h>408)continue
+  const x=32+k*42+Math.sin(j*94)*12+12*Math.sin(5*a+j),s=1.55+rand(j+90)*1.27
+  g.save();g.translate(x,h);g.rotate(j+(j%2?-1:1)*a*3.7);g.scale(s,s)
+  if(j%3===0)bonbon()
+  else{
+   let [c,d]=[['#ff7bb7','#dc3166'],['#6cecd5','#18a59d'],['#ffce62','#ee761c'],['#c598ff','#8754c6']][j%4]
+   dot(0,.6,8.5,d);dot(0,0,8.3,'#fff3d6');dot(0,0,7.6,grad(-7,14,c,d))
+   g.beginPath();for(let z=0;z<80;z++){let b=z*.18;g.lineTo(Math.cos(b)*z*.087,Math.sin(b)*z*.087)}
+   g.strokeStyle='#fff5de';g.lineWidth=1.38;g.stroke();dot(-3,-4,1.34,'#fff')
+  }g.restore()
+ }
+}
+function steam(u,t){
+ g.save();g.globalAlpha=ease((u-.33)/.3);bg(1,t);g.restore()
+ for(let j=0;j<26;j++){
+  let a=(u-.008*j)/.79
+  if(a<0||a>1)continue
+  let x=32+j*71%300+29*Math.sin(a*5+j),y=461-a*496+42*Math.sin(j*52),r=64+a*60
+  let f=g.createRadialGradient(x,y,0,x,y,r)
+  f.addColorStop(0,'#fffef5fc');f.addColorStop(.5,'#fffbecb3');f.addColorStop(1,'#fff8de00')
+  g.globalAlpha=.68*Math.sin(Math.PI*a);dot(x,y,r,f)
+ }
+ for(let j=0;j<6;j++){
+  let a=(u-.042*j)/.79
+  if(a<0||a>1)continue
+  g.globalAlpha=.84*Math.sin(a*Math.PI)
+  let x=61+47*j+16*Math.sin(j+6*a),y=404-362*a
+  g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x-59,y+48,x+65,y+71,x-6,y+165);g.lineWidth=11;g.strokeStyle=grad(y,165,'#fffefd00','#f6ce925a','#ffffff00');g.stroke()
+  g.lineWidth=7;g.strokeStyle=grad(y,165,'#ffffff00','#ffffffff','#ffffff00');g.stroke()
+  heart(x,y,6+a*6,'#fff');heart(x,y,4+a*4,'#f9beab')
+ }g.globalAlpha=1
+}
+function cocoa(u,t){
+ const top=-80+495*ease((u-.39)/.61),b=-85+483*ease(u/.65)
+ function edge(y,phase){
+ const p=new Path2D();p.moveTo(10,-200);p.lineTo(10,y)
+ for(let j=0;j<11;j++){
+ let x=10+32*j,h=16+rand(j+phase)*62
+ p.bezierCurveTo(x+12,y,x+3,y+h,x+16,y+h);p.bezierCurveTo(x+29,y+h,x+20,y,x+32,y)
+ }p.lineTo(362,-200);p.closePath();return p}
+ const p=edge(b,6)
+ g.save();g.clip(p);nightFill(grad(b-300,382,'#3e140c','#642615','#883b23','#54200e','#a6532f'))
+ for(let j=0;j<11;j++){
+  let x=26+32*j,h=16+rand(j+6)*62
+  box(x-6,b-55,3,h+47,1.5,grad(b-55,h+47,'#ed975400','#ffbf8955','#ffdfbbbc'))
+  dot(x-3,b+h-5,1.7,'#ffd598')
+ }g.restore()
+ g.strokeStyle='#401107';g.lineWidth=2;g.stroke(p)
+ mask(edge(top,16),7,t)
+}
+function cream(u,t){
+ const x=-65+516*ease((u-.02)/.94)
+ let p=new Path2D();p.rect(-200,35,200+x,370);mask(p,0,t)
+ for(let j=0;j<3;j++)for(let i=0;i<10;i++){
+  let y=40+39*i+16*(j%2),a=x+49-j*48+10*Math.sin(i*9+j+u*8),r=33+5*Math.sin(i+u*6)
+  g.save();g.translate(a,y);g.rotate(i+.8*u)
+  dot(0,2,r+1,'#e9a977')
+  dot(0,0,r,grad(-r,2*r,'#fff','#fff9e5','#ffdfb4'))
+  for(let k=0;k<7;k++){
+   g.rotate(2*Math.PI/7);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(12,-2,5,-r,0,-r);g.bezierCurveTo(25,-r+2,15,0,0,0)
+   g.fillStyle=grad(-r,r,'#fff','#ffefd6','#fffefa');g.fill()
+  }
+  dot(0,0,6,'#fffdf4')
+  if(j===1){for(let k=0;k<4;k++){g.rotate(1.65);line(16,2,19,7,3,['#ff87ab','#ffbd43','#64d4ba','#c799e9'][k])}}
+  g.restore()
+ }
+}
+function arrivalType(n,width,size,compact){
+ const txt=scenes[n],color=arrivalTone(n)
+ g.save()
+ g.font='900 '+size+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'
+ g.textBaseline='middle';g.textAlign='center';g.lineJoin='round'
+ g.scale(Math.min(1.12,width/g.measureText(txt).width),1)
+ const q=size/29
+ for(const [thick,shade,offset] of [[9,'#50102c',2.4],[7.6,gold(-16*q,35*q),2],[5.3,'#531128',.6],[3.2,color,0],[1.4,'#5d1625',0]]){
+  g.strokeStyle=shade;g.lineWidth=thick*q;g.strokeText(txt,0,offset*q)
+ }
+ g.fillStyle=grad(-15*q,31*q,'#fffef1','#ffcc4a','#fffde0','#ffc24c','#e97920','#fff3a2')
+ g.fillText(txt,0,0);g.restore()
+}
+function paintGreeting(n,t,k){
+ const color=arrivalTone(n),slide=ease(t/.32),sweep=ease(t/.43)
+ g.save();g.globalAlpha*=k
+ // Sweeping satin behind Shii. Only use the supplied illustrations.
+ const art=n===0?resultPhoto:portraitB
+ if(art.naturalWidth&&art!==portraitB){
+  const w=349+8*t,h=w*art.naturalHeight/art.naturalWidth
+  const x=Math.max(322-w,Math.min(38,144-.51*w-24*(1-slide)))
+  const y=Math.min(60,156-.218*h)
+  g.drawImage(art,x,y,w,h)
+ }else if(portraitB.naturalWidth){
+  flare(125,157,144,'#fff7ebf2')
+  g.save();g.translate(0,36*(1-slide))
+  shell('M-8 248 Q135 283 335 71L347 99Q165 286 0 266Z','#fffbe3bf',gold(76,197),1.25)
+  shell('M5 263 Q153 297 348 89Q202 289 5 278Z',color)
+  g.restore()
+  const w=(n===2?275:254)+6*t,h=w*portraitB.naturalHeight/portraitB.naturalWidth
+  g.drawImage(portraitB,141-w*.51-36*(1-slide),77-2*t,w,h)
+ }
+ // The foreground ribbon and title stay above the dedicated caption area.
+ g.save();g.translate(0,24*(1-slide))
+ shell('M8 332Q178 325 345 161L348 249Q225 370 8 379Z',grad(195,145,color+'22',color+'bc','#40052fda'))
+ shell('M-12 279C89 202 220 340 353 159L353 176C207 355 88 212 -12 301Z','#fff7d6ec',gold(186,102),1.5)
+ shell('M-12 300C89 212 209 352 350 177L350 183C204 364 100 222 -12 313Z',color,gold(210,80),1.1)
+ for(let i=0;i<16;i++){
+  const x=50+(i*97+12*t)%255,y=87+(i*59+250-13*t)%203
+  if(x>87&&x<207&&y<220)continue
+  sparkle(x,y,1.8+1.5*Math.sin(3*t+i*.94),'#fff9cb')
+ }
+ g.restore()
+ // Leave the lower half clear when a candy is raised or its PUSH is offered.
+ g.save()
+ g.translate(195+16*(1-slide),232)
+ g.rotate(-.063)
+ const wing='M-63 8Q-95 1 -103 -18Q-102 -4 -93 1L-102 0Q-98 8 -85 10L-94 12Q-87 18 -72 15Z'
+ for(const side of [-1,1]){
+  g.save();g.scale(side*.94,1)
+  shell(wing,grad(-12,30,'#fff3ba','#edae4d',color,'#891138'),gold(-13,30),1.3)
+  g.restore()
+ }
+ g.scale(.95+.05*slide,.95+.05*slide)
+ arrivalType(n,161,29,false)
+ sparkle(65,-17,4+2*Math.sin(5*t));sparkle(-71,13,2+Math.cos(t*6))
+ g.restore()
+ if(sweep<1){
+  g.save();g.translate(435*sweep-42,0)
+  shell('M-96 378L23 49H57L-82 378Z','#fffdf2ca')
+  shell('M-78 378L69 49H79L-72 378Z','#ffdd84bc')
+  g.restore()
+ }
+ g.restore()
+}
+
+const effects={0:cream,1:steam,2:candy,7:cocoa}
+stageState.drawTrip=function({from,to,at}){
+ const d=Math.max(0,Math.min(3.6,clock-at))
+ const u=d<.8?.4625*(1-(1-d/.8)**1.42):d<2.8?.4625+(d-.8)*.0375:.5375+.4625*((d-2.8)/.8)**1.42
+ g.save();panel();g.clip()
+ bg(from,clock)
+ effects[to](u,clock)
+ const vis=ease((d-.69)/.26)*ease((2.93-d)/.28)
+ if(vis>0){
+  nightVeil(grad(52,320,'#fff6e6','#fff6ec','#fbd6e3'),vis*(to===7?.19:.38))
+  paintGreeting(to,d-.69,vis)
+ }
+ const fade=1-ease(u/.21)+ease((u-.77)/.23),stage=u>.5?to:from
+ g.save();g.globalAlpha=fade
+ placard(names[stage],180,111,stage===7?126:117,colors[stage],12);g.restore()
+ // Keep the previous row visible until the actual spin begins.
+ const small=ease(d/.64)*ease((3.6-d)/.66)
+ const scale=homeCards.scale*(1-small)+.202*small
+ const ns=(previous?.digits||'1-2-3').split('-').map(Number)
+ for(let j=0;j<3;j++){
+  g.save()
+  g.globalAlpha=(1-.07*small)*(1-.55*ease((d-3.21)/.39))
+  g.translate(180+58*small+(homeCards.gap*(1-small)+14*small)*(j-1),homeCards.y*(1-small)+115*small)
+  g.scale(scale,scale)
+  stageState.tripSymbol(ns[j],0,0,1-small)
+  g.restore()
+ }
+ g.restore()
+}
  }
  const baseRoom=normalRoom,baseLight=roomLight
  roomLight=function(n,t){
@@ -2092,6 +2291,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   if(tick===Math.round(stopAt*240)&&active.kind>=3)playClip('shine',.39,0,1.36)
  }
  lcd=function(){
+  if(show.trip&&normalPlay&&mode==='normal'&&!complete)return stageState.drawTrip(show.trip)
   const r=active,n=stageRoom(),t=elapsed()
   if(!n||!showing(t)||verdictOpen()||holdPrompt())return priorLCD()
   const fade=ease((t-startAt)/.33)*ease((endAt-t)/.27)
@@ -2312,6 +2512,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   try{baseCard(r,t,i,n,dy,layout)}finally{compositing=false;g.restore()}
  }
  // Stage cutaways use miniature cards rather than drawOne.
+ stageState.tripSymbol=reelSymbol
  stageReel=function(n,y,r,t,i){
   const stop=[2.1,r.seconds-.55,rightAt(r)][i]
   g.save();g.globalAlpha*=opacity(t,stop)
