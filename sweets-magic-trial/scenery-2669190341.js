@@ -869,6 +869,21 @@ teaBeat=function(){
  if(n===1020)playClip(round?'shine':'build',.36,0,1.14)
  teaTick++
 }
+// Five strawberry candy sticks follow the existing rotor and its contact points.
+function candyRotor(w){
+ g.save();g.translate(w.x,w.y);g.rotate(w.a)
+ for(let j=0;j<5;j++){
+  g.rotate(j?Math.PI*.4:0)
+  line(3,.36,10,.36,6.6,'#a53854')
+  line(3,0,10,0,5.8,'#ff567b')
+  shell('M3.6 -2.88H5.95L8.8 2.88H6.45Z M8.15 -2.88H10Q10.4 -2.88 10.76 -2.78L12.56 .95Q12.2 1.97 10.97 2.6Z','#fff8e5')
+  line(5,-1.7,10,-1.7,.76,'#ffffffa6')
+ }
+ g.restore()
+ bulb(w.x,w.y,4.6,'#fff3c6')
+ heart(w.x,w.y+.12,3.48,'#d51351')
+ dot(w.x-1.4,w.y-1.28,.65,'#fff5f0')
+}
 draw=function(){
  mixMusic();updateTrackFooter()
  g.save();boardTransform()
@@ -920,6 +935,7 @@ draw=function(){
  box(163,524,34,12,5,ink);label('OUT',180,530,9,white)
  for(let [x,y] of pins){if(y===428)startPinStem(x,y);dot(x+.45,y+1,3,'#92433b44');dot(x,y,3,'#81491c');dot(x,y-.25,2.45,'#e59835');dot(x-.65,y-.95,1.24,'#fff9bf')}
  for(let w of rotors){
+ if(w.s===1){candyRotor(w);continue}
  for(let i=0;i<5;i++){
  let a=w.a+i*Math.PI*.4
  line(w.x,w.y,w.x+10*Math.cos(a),w.y+10*Math.sin(a),6,i%2?pink:'#f09c42')
