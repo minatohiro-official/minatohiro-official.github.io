@@ -4,28 +4,28 @@
 </style>
 <header>♥ SWEETS MAGIC ♥</header><h1>大当たりの出玉演出</h1>
 <nav><button>300玉</button><button>500玉</button><button>1,500玉</button><button>3,000玉</button><button style="grid-column:1/-1">リザルト</button></nav>
-<video id="v" controls playsinline preload="metadata" src="300.mp4?v=2" poster="cover.jpg?v=2"></video>
-<p id="desc" aria-live="polite"></p><button id="all">5本を続けて再生　｜　約39秒</button>
-<small>上のボタンをタップすると、その演出だけ再生します。</small>
-<p><a href="300.mp4?v=2" id="direct">この動画を直接開く</a></p>
+<video id="v" controls playsinline preload="metadata" src="300.mp4?v=3" poster="cover.jpg?v=3"></video>
+<p id="desc" aria-live="polite"></p><button id="all">5本を続けて再生　｜　約36秒</button>
+<p><a href="compare.mp4">300玉と500玉を聴き比べる（10秒）</a></p>
+<p><a href="300.mp4?v=3" id="direct">この動画を直接開く</a></p>
 <details><summary>3,000玉に候補曲を合わせる</summary>
 <p>3,000玉は上乗せの効果音のみです。<a href="https://opentracks.com/bgm/detail/15934" target="_blank" rel="noopener">ファンファーレ（beckman）</a>のMP3を選ぶと、数字が揃う瞬間に重ねて再生できます。ファイルは端末内だけで使います。</p>
 <input type="file" id="file" accept=".mp3,audio/mpeg"><p id="status"></p><button id="try" disabled>3,000玉に合わせて再生</button></details>
 <details><summary>使用音源・クレジット</summary>
 <p>OpenTracks</p>
-<a href="https://opentracks.com/se/detail/455">ミニファンファーレ ／ 稿屋 隆</a><br>
+<a href="https://opentracks.com/se/detail/538">コイン獲得音 ／ ひふみセオリー</a><br><a href="https://opentracks.com/se/detail/582">レベルアップ・経験値アップ ／ ひふみセオリー</a><br>
 <a href="https://opentracks.com/bgm/detail/3974">栄光のゴール ／ t.tam</a><br><a href="https://opentracks.com/bgm/detail/4668">栄光のファンファーレ ／ t.tam</a><br>
 <p>ゲーム内効果音　hitoshi by Senses Circuit・魔王魂</p></details>
 <a href="../../">体験版へ</a>
 <script>
-const $=s=>document.querySelector(s),v=$('video'),btn=[...document.querySelectorAll('nav button')],amt=[300,500,1500,3000,"result"],names=['ミニファンファーレ','栄光のゴール','栄光のファンファーレ','上乗せ効果音のみ','栄光のゴール']
+const $=s=>document.querySelector(s),v=$('video'),btn=[...document.querySelectorAll('nav button')],amt=[300,500,1500,3000,"result"],names=['コイン獲得音','レベルアップ・経験値アップ','栄光のファンファーレ','上乗せ効果音のみ','栄光のゴール']
 let idx=0,seq=false,ctx,clip,source,custom=false
-function info(i){idx=i;btn.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));$('#desc').textContent=btn[i].textContent+'　'+(custom?'選択した音源を追加':names[i]);$('#direct').href=amt[i]+'.mp4?v=2'}
+function info(i){idx=i;btn.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));$('#desc').textContent=btn[i].textContent+'　'+(custom?'選択した音源を追加':names[i]);$('#direct').href=amt[i]+'.mp4?v=3'}
 function stop(){if(source){source.stop();source=null}}
-function play(i,multi=false,local=false){stop();custom=local||!!(i===3&&clip);if(custom)ctx.resume();seq=multi;info(i);v.removeAttribute('poster');v.src=amt[i]+'.mp4?v=2';v.play().catch(()=>{})}
+function play(i,multi=false,local=false){stop();custom=local||!!(i===3&&clip);if(custom)ctx.resume();seq=multi;info(i);v.removeAttribute('poster');v.src=amt[i]+'.mp4?v=3';v.play().catch(()=>{})}
 btn.forEach((b,i)=>b.onclick=()=>play(i));$('#all').onclick=()=>play(0,true);v.onended=()=>{stop();if(seq&&idx<4)play(idx+1,true)}
 $('#file').onchange=async e=>{const f=e.target.files[0];$('#try').disabled=true;clip=null;custom=false;stop();if(!f)return;try{ctx??=new (window.AudioContext||window.webkitAudioContext)();clip=await ctx.decodeAudioData(await f.arrayBuffer());$('#try').disabled=false;$('#status').textContent='準備できました'}catch{$('#status').textContent='音源を読み込めませんでした'}}
 $('#try').onclick=()=>{ctx.resume();play(3,false,true);v.scrollIntoView({block:'center'})}
 v.onpause=v.onwaiting=v.onseeking=stop;v.onplaying=()=>{stop();if(!custom)return;let t=v.currentTime-1.18;if(t>=clip.duration)return;source=ctx.createBufferSource();source.buffer=clip;let gain=ctx.createGain();gain.gain.value=.5;let end=ctx.currentTime+Math.max(0,8.95-v.currentTime);gain.gain.setValueAtTime(.5,Math.max(ctx.currentTime,end-.65));gain.gain.linearRampToValueAtTime(0,end);source.connect(gain).connect(ctx.destination);source.start(ctx.currentTime+Math.max(-t,0),Math.max(t,0));source.stop(end+.01)}
-if(location.hash==='#result'){v.poster='result.jpg';v.src='result.mp4?v=2';info(4)}else info(0)
+if(location.hash==='#result'){v.poster='result.jpg';v.src='result.mp4?v=3';info(4)}else info(0)
 </script></html>
