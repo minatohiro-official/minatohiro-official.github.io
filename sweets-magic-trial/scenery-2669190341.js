@@ -302,6 +302,105 @@ showForecast=function(){
  if(t>=(teaRoute(active)?24.82:active.seconds-3.25))progressCandy('finish')
 }
 // A final miss enters normal once, either immediately or after the last queued GO.
+// Count gross awards in this series, including payouts that cross a multiple mid-ball.
+checkAwardMarks=function(n){
+ const level=10000*Math.floor(series.balls/10000)
+ if(level>0&&series.balls-n<level)bonus.queue.push({level,text:level.toLocaleString('en-US')+'玉'})
+}
+const priorAward=awardTick
+awardTick=function(){
+ const b=bonus,old=b.mark
+ priorAward()
+ if(b.mark!==old&&b.mark?.level>=10000)playClip('shine',.35,.43,1.48)
+}
+function goldRain(t,compact=false){
+ for(let j=0;j<87;j++){
+  const y=48+((j*77+t*(58+j%6*11))%336)
+  const x=42+(j*103)%279+11*Math.sin(j+2.7*t)
+  if(Math.abs(x-180)<(compact?106:68)&&y>93&&y<293)continue
+  g.save();g.translate(x,y);g.rotate(j+t*(1.6+j%4))
+  g.fillStyle=['#ffec74','#fffdd8','#ffa321','#ffcf35'][j%4]
+  g.fillRect(-1.7,-3.6,3.4*Math.cos(t*6+j),7.2);g.restore()
+  if(j%5===0)sparkle(x,y,1+4*Math.pow(Math.cos(t*3+j),6))
+ }
+}
+function goldMoment(t,level){
+ g.save();panel();g.clip()
+ nightFill(grad(69,290,'#ab3d04','#ffc92b','#fffbd5','#f58805','#8c2500'))
+ g.save();g.translate(180,173);g.rotate(t*.18)
+ for(let i=0;i<36;i++){
+  g.rotate(Math.PI/18);g.fillStyle=i%2?'#fffad470':'#ff9e0c7a'
+  g.beginPath();g.moveTo(0,0);g.lineTo(280,-10);g.lineTo(280,10);g.fill()
+ }
+ g.restore()
+ const p=ease(t/.58)
+ portraitScene(resultPhoto,148,350+24*p+16*ease(t/4.8),0,p)
+ nightFill(grad(177,140,'#ffca2600','#ffb80373','#923501f5','#50111a'))
+ for(let side of [-1,1]){
+  g.save();g.translate(180,207);g.scale(side,1)
+  const edge=g.createLinearGradient(69,0,140,0)
+  edge.addColorStop(0,'#ffd40000');edge.addColorStop(.72,'#ffad00a8');edge.addColorStop(1,'#fffaae')
+  g.fillStyle=edge;g.fillRect(69,-145,75,307)
+  g.rotate(.09*Math.sin(t*2))
+  for(let j=0;j<15;j++){
+   g.save();g.rotate((j-7)*.154);g.fillStyle=edge
+   g.beginPath();g.moveTo(72,0);g.lineTo(205,-11);g.lineTo(205,11);g.fill();g.restore()
+  }
+  g.restore()
+ }
+ rim(t,'#ffbc0c',.95)
+ goldRain(t)
+ for(const s of [-1,1]){
+  if(t<1.4)jewelBurst(180+s*89,175,t/1.4,101,'#fff79c',26)
+  for(let j=0;j<9;j++){
+   g.save();g.translate(180+s*(81+j*4.5-j*j*.26),284-j*9)
+   g.rotate(-s*(.31+j*.09));g.fillStyle=gold(-3,7);g.beginPath();g.ellipse(0,0,8,3,0,0,7);g.fill();g.restore()
+  }
+ }
+ g.save();g.translate(180,247)
+ const u=ease((t-.27)/.38),z=.62+.38*u+.075*Math.sin(u*Math.PI)
+ g.scale(z,z);g.globalAlpha=u
+ const digits=level.toLocaleString('en-US')
+ countText(digits, -12,0,52,184)
+ countText('玉',94,7,21,22)
+ g.restore()
+ g.save();g.translate(180,201);g.scale(1,ease((t-.55)/.24))
+ box(-77,-14,154,28,14,gold(-14,28));box(-75,-12,150,24,12,grad(-12,24,'#c6313a','#760828','#490615'))
+ label('おめでとう！',0,0,15,'#fff3b0')
+ for(let s of [-1,1])heart(s*61,0,4,'#ffda52')
+ g.restore()
+ for(let i=0;i<5;i++){
+  const v=(t-.6-i*.105)%2.1
+  if(v>0&&v<.46)sparkle(96+i*41,229+i%2*30,10*Math.sin(v/.46*Math.PI))
+ }
+ nightVeil('#fff5b9',.76*(1-ease(t/.38)))
+ g.restore()
+}
+const priorAwardLCD=awardLCD
+awardLCD=function(){
+ const b=bonus
+ if(b.mark?.level>=10000&&!awardPrompt()&&clock-b.revealAt>=2.3){
+  goldMoment(clock-b.lastMark,b.mark.level);return true
+ }
+ return priorAwardLCD()
+}
+// Keep last-ball celebrations clear of the next spin and the reserve row.
+const priorLights=extraLights
+extraLights=function(){
+ const m=show.toast
+ if(!(m?.level>=10000&&clock-m.at<4.25&&!report))return priorLights()
+ show.toast=null
+ try{priorLights()}finally{show.toast=m}
+ const t=clock-m.at
+ g.save();g.globalAlpha=windowFade(t,0,4.25,.21)
+ g.save();boardTransform();panel();g.clip();goldRain(t,true);g.restore()
+ box(85,476,190,42,21,gold(476,42))
+ box(88,479,184,36,18,grad(479,36,'#c9381a','#690720'))
+ countText(m.text+' 達成！',180,497,20,165)
+ for(let s of [-1,1])sparkle(180+s*91,493,6+3*Math.cos(t*5))
+ g.restore()
+}
+
 const priorEnterMode=enterMode
 enterMode=function(next){
  const leaving=next==='normal'&&(mode==='rush'||mode==='lt')
