@@ -1553,7 +1553,7 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
   const next=wrapping.slice(1).find(item=>item?.spin?.place===3&&reveals.get(item)?.enabled)
   nightHint=!!next&&!r.place&&!encore&&forecastEnabled(next.rank)&&u<.62
   const room=encore?6:r.place||(nightHint?3:home)
-  if(old!==room&&[0,1,2,7].includes(room)){
+  if(old!==room&&[0,1,2,3,4,7].includes(room)){
    show.trip={from:old,to:room,at:clock,seconds}
    return true
   }
@@ -1772,14 +1772,15 @@ function arrivalType(n,width,size,compact){
  g.fillText(txt,0,0);g.restore()
 }
 function paintGreeting(n,t,k){
- const color=arrivalTone(n),slide=ease(t/.32),sweep=ease(t/.43)
+ const color=n===4?'#aa203e':arrivalTone(n),slide=ease(t/.32),sweep=ease(t/.43)
  g.save();g.globalAlpha*=k
  // Sweeping satin behind Shii. Only use the supplied illustrations.
- const art=n===0?resultPhoto:portraitB
+ const art=n===4?santaPhoto:n===3||n===6?arts[0]:n===0?resultPhoto:portraitB
  if(art.naturalWidth&&art!==portraitB){
-  const w=349+8*t,h=w*art.naturalHeight/art.naturalWidth
-  const x=Math.max(322-w,Math.min(38,144-.51*w-24*(1-slide)))
-  const y=Math.min(60,156-.218*h)
+  const live=art===arts[0],santa=art===santaPhoto
+  const w=(live?446:santa?355:349)+8*t,h=w*art.naturalHeight/art.naturalWidth
+  const x=Math.max(322-w,Math.min(38,(live?141:144)-(live ? .318 : santa ? .55 : .51)*w-24*(1-slide)))
+  const y=Math.min(60,(live?166:santa?161:156)-(live?.281:santa?.303:.218)*h)
   g.drawImage(art,x,y,w,h)
  }else if(portraitB.naturalWidth){
   flare(125,157,144,'#fff7ebf2')
@@ -1812,7 +1813,8 @@ function paintGreeting(n,t,k){
   g.restore()
  }
  g.scale(.95+.05*slide,.95+.05*slide)
- arrivalType(n,161,29,false)
+ const rare=n===3||n===4
+ arrivalType(n,rare?178:161,rare?30:29,false)
  sparkle(65,-17,4+2*Math.sin(5*t));sparkle(-71,13,2+Math.cos(t*6))
  g.restore()
  if(sweep<1){
@@ -1824,18 +1826,185 @@ function paintGreeting(n,t,k){
  g.restore()
 }
 
+function enchanted(t){
+ g.save()
+ nightFill(grad(55,316,'#170d54','#47249b','#c66edb','#ffbcce','#682596','#170d47'))
+ flare(181,176,120,'#fff0c488')
+ for(let i=0;i<86;i++){
+  let x=38+282*rand(i+31),y=63+176*rand(i+118),r=.8+.68*Math.sin(t*2.1+i)
+  if(i%4)dot(x,y,r*.68,'#fffde1');else sparkle(x,y,2*r,'#fffcd1')
+ }
+ function tower(x,y,s,k){
+  g.save();g.translate(x,y);g.scale(s,s)
+  const ed='#ffd88f'
+  let a=g.createLinearGradient(-17,0,17,0)
+  ;['#804db6','#dfbaff','#fff1e0','#c69be3','#69367f'].forEach((c,j)=>a.addColorStop(j*.25,c))
+  box(-15,0,30,144,1,a)
+  for(let h of [6,40,78]){
+   box(-16,h,32,3,1,gold(h,3))
+   for(let i=-1;i<=1;i++){
+    g.save();g.translate(i*9,h+14+Math.abs(i)*3)
+    shell('M-3 12V0Q-3 -4 0 -6Q3 -4 3 0V12Z',grad(-4,14,'#fffce8','#ffdc83','#ff829e'),'#703882',1)
+    line(0,-4,0,12,.65,'#ce7559');line(-3,2,3,2,.65,'#ce7559')
+    flare(0,3,9,'#fff49399');g.restore()
+   }
+  }
+  shell('M-20 1 Q-7 -14 0 -49 Q7 -14 20 1 Q0 7 -20 1',grad(-49,52,'#ffdeff',k?'#ea4e91':'#7457e9',k?'#80114d':'#221567'),ed,1.4)
+  shell('M-10 2 Q-3 -19 0 -47 Q4 -18 8 3Z','#fff2ff3b',ed,.7)
+  for(let h of [-20,-10,0]){
+   let w=h*.55+18
+   shell('M'+(-w)+' '+h+'q'+w+' 5 '+(w*2)+' 0',null,ed,1.25)
+  }
+  line(0,-48,0,-57,1.8,ed);dot(0,-52,2.6,ed)
+  sparkle(0,-57,4.4+Math.sin(t*2+x),'#fffbcb');flare(0,-57,12,'#fffaa8cd')
+  g.restore()
+ }
+ for(let sign of [-1,1]){
+  tower(180+sign*110,185,.72,0)
+  tower(180+sign*55,163,.65,0)
+  tower(180+sign*28,169,.93,1)
+ }
+ tower(180,182,1.03,0)
+ for(let sign of [-1,1]){
+  tower(180+sign*87,156,.82,1)
+  tower(180+sign*116,211,1,0)
+ }
+ nightVeil(grad(175,95,'#54156e00','#3f1359c4','#391363'),1)
+ nightFill(grad(250,96,'#7737bd00','#7935d5a6','#20083d'))
+ g.save();g.translate(180,285);g.scale(1,.275)
+ flare(0,0,145,'#cc96ffed')
+ g.shadowColor='#ae80ff';g.shadowBlur=6
+ spellRing(.38*t,0,0,100,'#ffe488')
+ spellRing(-.33*t,0,0,77,'#fffabb')
+ for(let j=0;j<8;j++){
+  let a=j*Math.PI/4+.38*t
+  line(71*Math.cos(a),71*Math.sin(a),71*Math.cos(a+Math.PI*.75),71*Math.sin(a+Math.PI*.75),2.4,'#fff4b4')
+ }
+ g.restore()
+ for(let i=0;i<42;i++){
+  const u=(rand(i)*5+t*.24)%1,x=180+Math.sin(i*10)*94+6*Math.sin(3*u+i),y=286-u*145
+  sparkle(x,y,(1.3+2*rand(i))*Math.sin(Math.PI*u),'#fff3b4')
+ }
+ for(let j=0;j<4;j++){
+  let a=t*1.24+j*2.3,x=180+(j%2?1:-1)*(112+9*Math.sin(a)),y=185+70*(j>>1)+18*Math.cos(.82*a)
+  flare(x,y,15,'#ffc83bc4');butterfly(x,y,.65+.1*Math.sin(a),t*.67+j)
+ }
+ g.restore()
+}
+
+function butterfly(x,y,s,t){
+ g.save();g.translate(x,y);g.rotate(.5*Math.sin(t*4));g.scale(s,s)
+ for(let z of [-1,1]){
+  g.save();g.scale(z*(.61+.38*Math.sin(20*t)),1)
+  shell('M0 0 Q5 -10 14 -11Q14 -3 8 0Q12 3 7 7Q3 9 0 0',grad(-11,18,'#fffdeb','#ffe352','#ff7800','#fff8bc'),'#ffffdd',.85)
+  line(1,0,11,-8,.7,'#fff5bf');dot(7,-3,1.1,'#fff')
+  g.restore()
+ }line(0,-3,0,4,1.5,'#ffdd7f');g.restore()
+}
+function specialWipe(n,d,front){
+ const castle=n===4,q=ease(d/.46)*ease((3.6-d)/(castle?.70:1.15)),p=1-ease((d-.69)/.36)*ease((2.94-d)/.38)
+ if(!q)return
+ g.save()
+ if(!front){
+  nightVeil(grad(58,300,...(castle?['#170d54','#713ac9','#28104f']:['#130948','#461377','#331998'])),q*.89)
+  g.globalAlpha=q
+  for(let i=0;i<65;i++){
+   let x=39+rand(i+56)*284,y=60+(rand(i+10)*312+312-d*(11+i%8))%312
+   sparkle(x,y,1.4+1.2*Math.cos(i+d*5),castle?'#ffef91':'#ede5ff')
+  }
+  if(castle){
+   const r=32+95*ease(d/.8)+77*ease((d-2.6)/1)
+   g.save();g.translate(180,196);g.rotate(d*.62)
+   for(let i=0;i<28;i++){
+    g.rotate(Math.PI/14);g.fillStyle=grad(0,190,'#ffffe800','#ceabff60','#fff5a900');g.beginPath();g.moveTo(0,0);g.lineTo(-9,210);g.lineTo(7,210);g.fill()
+   }
+   g.restore()
+   spellRing(d*.74,180,196,r,'#ffe488')
+   spellRing(-d,180,196,r*.78,'#fffabb')
+   for(let j=0;j<8;j++){
+    const a=j*Math.PI/4-d
+    line(180+Math.cos(a)*r*.74,196+Math.sin(a)*r*.74,180+Math.cos(a+Math.PI*.75)*r*.74,196+Math.sin(a+Math.PI*.75)*r*.74,1.35,'#fff4b4')
+   }
+   flare(180,196,132,'#cc96ffed')
+  }else{
+   for(let j=0;j<8;j++){
+    const a=d-j*.058
+    if(a<0||a>.97)continue
+    const x=395-510*a+60*(j%2),y=19+j*35+233*a
+    const f=g.createLinearGradient(x,y,x+137,y-62)
+    f.addColorStop(0,'#fffcee');f.addColorStop(.35,j%2?'#e9adff':'#8be7ff');f.addColorStop(1,'#bcaaff00')
+    line(x,y,x+137,y-62,j%3+1.3,f);flare(x,y,22,'#f7ceffcc');sparkle(x,y,6,'#fff')
+   }
+  }
+ }else{
+  g.globalAlpha=q
+  for(let i=0;i<20;i++){
+   let a=i*2.4+d*.38,r=127+Math.sin(i*6.1+d*2)*14
+   let x=180+r*Math.cos(a),y=208+r*Math.sin(a)
+   flare(x,y,13,castle?'#e3b6ffbf':'#ac7dff99');sparkle(x,y,3.5+2*Math.sin(i+d*5),castle?'#fff9c0':'#e4faff')
+  }
+  if(castle)for(let j=0;j<9;j++){
+   let a=(d*.47+j*.127)%1,x=180+(j%2?1:-1)*(111-60*p+26*Math.sin(a*5+j))
+   butterfly(x,387-353*a,(.53+.36*Math.sin(Math.PI*a))*Math.sin(a*Math.PI),d+j)
+  }
+  let pulse=Math.max(0,1-Math.abs(d-.79)/.23,castle?1-Math.abs(d-2.83)/.24:0)
+  nightVeil(castle?'#f8eaff':'#f4edff',pulse*pulse*.8)
+ }
+ g.restore()
+}
+
+stageState.castle=enchanted
+
+// Use the FX lane so the user's BGM selection, mute and volume are respected.
+let seBank,loading
+const played=new WeakSet()
+function preloadKingdom(){
+ if(!loading)loading=fetch('./kingdom-se-9d93c17e.mp3').then(r=>{
+  if(!r.ok)throw Error('stage audio')
+  return r.arrayBuffer()
+ }).then(bytes=>{
+  const ctx=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,1,48000)
+  return new Promise((ok,fail)=>ctx.decodeAudioData(bytes,ok,fail))
+ }).then(buf=>seBank=buf).catch(()=>{loading=null})
+ return loading
+}
+preloadKingdom()
+function kingdomSound(trip,d){
+ if(played.has(trip)||!sound||!bus||!volume||!tune.fx||sound.state!=='running')return
+ played.add(trip)
+ const start=()=>{
+  if(show.trip!==trip||!seBank||!sound||!bus||!volume||!tune.fx||sound.state!=='running')return
+  const offset=Math.max(d,clock-trip.at),night=trip.to===3
+  const len=(night?2.78:4.5)-offset
+  if(len<=0)return
+  const src=sound.createBufferSource()
+  src.buffer=seBank;src.connect(audioLane('fx'))
+  src.onended=()=>{demoSources.delete(src);src.disconnect()}
+  src.start(sound.currentTime,(night?0:3.2)+offset,len)
+  demoSources.add(src)
+ }
+ if(seBank)start();else preloadKingdom().then(start)
+}
 const effects={0:cream,1:steam,2:candy,7:cocoa}
 stageState.drawTrip=function({from,to,at}){
  const d=Math.max(0,Math.min(3.6,clock-at))
  const u=d<.8?.4625*(1-(1-d/.8)**1.42):d<2.8?.4625+(d-.8)*.0375:.5375+.4625*((d-2.8)/.8)**1.42
  g.save();panel();g.clip()
- bg(from,clock)
- effects[to](u,clock)
+ const special=to===3||to===4
+ if(special){
+  kingdomSound(show.trip,d)
+  bg(d<1.7?from:to,clock)
+  specialWipe(to,d,false)
+ }else{
+  bg(from,clock)
+  effects[to](u,clock)
+ }
  const vis=ease((d-.69)/.26)*ease((2.93-d)/.28)
  if(vis>0){
   nightVeil(grad(52,320,'#fff6e6','#fff6ec','#fbd6e3'),vis*(to===7?.19:.38))
   paintGreeting(to,d-.69,vis)
  }
+ if(special)specialWipe(to,d,true)
  const fade=1-ease(u/.21)+ease((u-.77)/.23),stage=u>.5?to:from
  g.save();g.globalAlpha=fade
  placard(names[stage],180,111,stage===7?126:117,colors[stage],12);g.restore()
@@ -1858,10 +2027,10 @@ stageState.drawTrip=function({from,to,at}){
  roomLight=function(n,t){
   if(n===2)return candyLand(t)
   if(n===0||n===1)return scenery(n)
-  if(n===3||n===4){
+  if(n===4){stageState.castle(t);return true}
+  if(n===3){
    scenery(3)
-   nightVeil(grad(55,300,n===4?'#47115db8':'#13155baa','#21085066'),1)
-   if(n===4)spellRing(t*.09,180,194,115,'#ffdf88')
+   nightVeil(grad(55,300,'#13155baa','#21085066'),1)
    for(let j=0;j<19;j++)sparkle(51+j*79%255,92+j*37%186,1.3+.9*Math.sin((1.2+j%4*.26)*t+j),'#ffedac')
    return true
   }
@@ -1953,6 +2122,8 @@ stageState.drawTrip=function({from,to,at}){
  // Use one clock for the shot, the three reels and the hand-off to reach.
  // Special cut-ins and quick spins keep their own existing timing.
  function shot(r,t){
+  // One meteor pass on entry. Keep the regular shooting-star vignette on later spins.
+  if(show.room===3&&show.arrival===r)return
   if(currentPlan().kind||stageRoom()||stageHasRibbon(r))return
   if(!normalPlay||!active||r!==active||r.fast||r.seconds<=3||r.kind===5||r.chain>1||
      mode!=='normal'||show.room===5||show.room===6||show.zone||teaIntro()||
