@@ -2005,8 +2005,15 @@ document.addEventListener('DOMContentLoaded',function sweetStages(){
  const tunes=['bank','fantasy','shining','santa','challenge',null,null,'burning']
  const trackNames={santa:'星空のテーマ',challenge:'Fantasy 03'}
  const pref='sweets-magic.stage-music.v1'
- let auto=musicPref.normal==='bank'
- try{auto=localStorage.getItem(pref)==='1'||localStorage.getItem(pref)==null&&!localStorage.getItem(storageName)}catch{}
+ // The inline player already applies valid saved selections.
+ let auto=false,savedMusic
+ try{auto=localStorage.getItem(pref)==='1'}catch{}
+ try{savedMusic=JSON.parse(localStorage.getItem(storageName)||'{}')}catch{}
+ if(!Object.hasOwn(librarySongs,savedMusic?.rush)||savedMusic.rush==='shii')musicPref.rush='bank'
+ librarySongs.bank.detail='通常・RUSH・LTの初期曲'
+ librarySongs.fantasy.detail='通常・RUSH・LT共通'
+ footerState=''
+ updateTrackFooter()
  const control=document.createElement('button')
  control.type='button';control.className='pick'
  musicTabs.after(control)
@@ -2977,3 +2984,25 @@ function turnsBadge(lt,compact){
  }
  g.restore()
 }
+
+document.addEventListener('DOMContentLoaded',function reopenMode(){
+ const press=pushNow,lower=lowerDisplay
+ function canReopen(){return pickerReady()&&bonus.picker.closed}
+ pushNow=function(pointer){
+  // Award, V-stock and other action prompts always have priority.
+  if(!canReopen()||readyPush())return press(pointer)
+  enableSound()
+  pushedAt=clock
+  bonus.picker={index:modeOrder.indexOf(tune.style),at:-5}
+  playClip('select',.32)
+  draw()
+ }
+ lowerDisplay=function(){
+  if(!canReopen()||clock-bonus.picker.at<1.75)return lower()
+  box(122,315,116,22,11,gold(315,22))
+  box(123.5,316.5,113,19,9.5,'#591538')
+  box(126,318,38,16,8,grad(318,16,'#ff7893','#b51246'))
+  label('PUSH',145,326,11.2,'#fff',34)
+  label('でモード変更',199,326,11.3,'#fff9eb',67)
+ }
+},{once:true})
