@@ -334,7 +334,18 @@ function goldMoment(t,level){
  }
  g.restore()
  const p=ease(t/.58)
- portraitScene(resultPhoto,148,350+24*p+16*ease(t/4.8),0,p)
+ const look=(level/10000-1)%5,drift=ease(t/4.8)
+ if(look===1||look===3){
+  g.save();g.globalAlpha=p
+  nightPhoto(arts[look===1?2:8],180,150+10*(1-p)-3*drift,114+9*p+7*drift,.5,.34)
+  g.restore()
+ }else if(look===2||look===4&&santaPhoto.naturalWidth){
+  g.save();g.globalAlpha=p
+  if(look===2)nightPhoto(arts[0],156,130,325+16*p+14*drift,.36,.281)
+  else nightPhoto(santaPhoto,180,142,281+8*p+10*drift,.51,.303)
+  g.restore()
+ }
+ else portraitScene(resultPhoto,148,350+24*p+16*drift,0,p)
  nightFill(grad(177,140,'#ffca2600','#ffb80373','#923501f5','#50111a'))
  for(let side of [-1,1]){
   g.save();g.translate(180,207);g.scale(side,1)
@@ -357,21 +368,30 @@ function goldMoment(t,level){
    g.rotate(-s*(.31+j*.09));g.fillStyle=gold(-3,7);g.beginPath();g.ellipse(0,0,8,3,0,0,7);g.fill();g.restore()
   }
  }
- g.save();g.translate(180,247)
- const u=ease((t-.27)/.38),z=.62+.38*u+.075*Math.sin(u*Math.PI)
+ g.save();g.translate(180,231);g.rotate(-.055)
+ const u=ease((t-.26)/.37),z=.72+.28*u+.078*Math.sin(u*Math.PI)
  g.scale(z,z);g.globalAlpha=u
- const digits=level.toLocaleString('en-US')
- countText(digits, -12,0,52,184)
- countText('玉',94,7,21,22)
+ g.save();g.transform(1,0,-.115,1,0,0)
+ countText(String(level),0,-6,60,202)
  g.restore()
- g.save();g.translate(180,201);g.scale(1,ease((t-.55)/.24))
- box(-77,-14,154,28,14,gold(-14,28));box(-75,-12,150,24,12,grad(-12,24,'#c6313a','#760828','#490615'))
- label('おめでとう！',0,0,15,'#fff3b0')
- for(let s of [-1,1])heart(s*61,0,4,'#ffda52')
+ const reveal=ease((t-.53)/.28)
+ g.translate(16*(1-reveal),35);g.globalAlpha=reveal
+ g.scale(.86+.14*reveal,1)
+ for(let side of [-1,1]){
+  g.save();g.scale(side,1)
+  for(let j=0;j<3;j++){
+   const x=60-j*3,y=-7+j*6
+   g.beginPath();g.moveTo(x,y);g.lineTo(106-j*10,y-3);g.lineTo(x+4,y+4)
+   g.closePath();g.fillStyle=gold(y-3,7);g.fill()
+  }
+  g.restore()
+ }
+ g.transform(1,0,-.22,1,0,0)
+ countText('OVER!',0,0,31,107,true)
  g.restore()
  for(let i=0;i<5;i++){
   const v=(t-.6-i*.105)%2.1
-  if(v>0&&v<.46)sparkle(96+i*41,229+i%2*30,10*Math.sin(v/.46*Math.PI))
+  if(v>0&&v<.46)sparkle(96+i*41,205+i%2*31,10*Math.sin(v/.46*Math.PI))
  }
  nightVeil('#fff5b9',.76*(1-ease(t/.38)))
  g.restore()
@@ -396,7 +416,7 @@ extraLights=function(){
  g.save();boardTransform();panel();g.clip();goldRain(t,true);g.restore()
  box(85,476,190,42,21,gold(476,42))
  box(88,479,184,36,18,grad(479,36,'#c9381a','#690720'))
- countText(m.text+' 達成！',180,497,20,165)
+ countText(m.level.toLocaleString('en-US')+' OVER!',180,497,20,165)
  for(let s of [-1,1])sparkle(180+s*91,493,6+3*Math.cos(t*5))
  g.restore()
 }
