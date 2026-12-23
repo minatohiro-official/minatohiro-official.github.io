@@ -2552,7 +2552,7 @@ rushLCD=function(r,t,p,ns){
  if(!p.end&&!band){
   if(style===6&&rushLamp())placard('先バレ！',180,109,109,'#ba0832',12)
   else if(style===0&&p.reach)placard('リーチ！',180,106,137,tone,12.6)
-  else if(rush===1&&[0,1,6].includes(style))placard('LAST CHANCE',180,106,137,tone,12.6)
+
  }
 
  if(band){
@@ -2738,24 +2738,47 @@ modeScreen=function(){
     }
     rim(u,lt?foil(u):gold(86,235),.82*(1-ease((u-1.4)/.7)))
    }
-  }else if(rush>0){
-   const y=82
-   box(122,y-10,116,20,10,gold(y-10,20))
-   box(123.4,y-8.6,113.2,17.2,9,lt?'#571859':'#0b3856')
-   label(lt?'LT':'RUSH',149,y,11.8,'#fff2c6',38)
-   label('残り'+rush,211,y,11.4,'#fff2c6',39)
+  }else if(rush>0&&!verdictOpen()){
+   const phaseNow=active&&phase(active,active.seconds-remaining/240)
+   const compact=!active&&!reserve.length||active&&(
+    phaseNow.reach||active.kind===5||phaseNow.end&&active.hit||
+    show.style===2&&show.fired||show.style===6&&rushLamp())
+   turnsBadge(lt,compact)
   }
   g.restore()
  }
 },{once:true})
 
 document.addEventListener('DOMContentLoaded',function ltConcert(){
+// Reuse the cabinet nameplate, leaving the LCD and reserve lights untouched.
+const titlePlate=machineName
+machineName=function(){
+ const run=series||report
+ if(!run||!(mode==='rush'||mode==='lt'||report||bonus?.award.next==='lt'||bonus?.award.next==='rush'))return titlePlate()
+ g.save()
+ g.translate(180,78)
+ box(-71,-11,142,22,8,gold(-11,22))
+ box(-69.6,-9.6,139.2,19.2,6.8,grad(-10,20,'#82234c','#491130','#611936'))
+ label('累計出玉',-42,.25,10.6,'#ffeac6',46)
+ line(-15,-6,-15,6,.65,'#f3ba74')
+ label(run.balls.toLocaleString('ja-JP'),18,.1,15.2,'#fff3a9',60)
+ label('玉',57,.7,11.5,'#fff4dd',13)
+ g.restore()
+}
+
 showExtra=function(pressed){
  const b=bonus
  if(!b||b.shown>b.set*500||b.set>=b.award.sets)return
  b.shown+=500;b.revealAt=clock;b.promptAt=-1
  if(pressed){pushedAt=clock;playClip('press2',.52)}
- playClip('glint',.36,.18,.76);say(b.award.vstock?'N16':b.shown===3000?'R20':'R9',.16,b.award.vstock)
+ // Match awardArt's impact beat. This is separate from the spin's win chime.
+ if(b.shown===3000&&tune.chime){
+  playClip('kyuin',.76,.18)
+  say('R20',.18+trackMap.kyuin[1]+.04)
+ }else{
+  playClip('glint',.36,.18,.76)
+  say(b.award.vstock?'N16':b.shown===3000?'R20':'R9',.16,b.award.vstock)
+ }
 }
 const orig=rushLCD, prompt=verdictPrompt,ev=eventLayer,wait=modeScreen,baseRate=sceneRate,baseCue=cue,baseBG=rushBackdrop
 function feature(r){return mode==='lt'&&r?.fast&&r.kind>=3&&[0,1].includes(show.style)}
@@ -2898,7 +2921,11 @@ rushLCD=function(r,t,p,ns){
  }
 }
 verdictPrompt=function(){
- if(!verdictOpen()||!feature(active))return prompt()
+ if(!verdictOpen()||!feature(active)){
+  prompt()
+  if(verdictOpen()&&rush>0&&(mode==='rush'||mode==='lt'))turnsBadge(mode==='lt',true)
+  return
+ }
  const a=clock-verdict.at,f=pushProgress(2)
  g.save();panel();g.clip()
  stage(a,false);strip(2.5+Math.min(1,a)*.32);nightVeil('#2f0022',.54)
@@ -2908,8 +2935,7 @@ verdictPrompt=function(){
  box(118,261,124,9,4,'#410d45');box(120,263,120*f,5,2,gold(263,5))
  sparkle(120+120*f,265,5)
  rim(a,gold(75,223),1)
- box(122,72,116,20,10,gold(72,20));box(123.4,73.4,113.2,17.2,9,'#571859')
- label('LT',149,82,11.8,'#fff2c6',38);label('残り'+rush,211,82,11.4,'#fff2c6',39)
+ turnsBadge(true,true)
  g.restore()
 }
 eventLayer=function(r,t,p){
@@ -2931,3 +2957,23 @@ modeScreen=function(){
  rim(a,foil(a),1);g.restore()
 }
 },{once:true})
+
+// Keep the counter below the central nail, above the reel masks.
+function turnsBadge(lt,compact){
+ const x=180,y=compact?83:113,h=compact?21:34,w=compact?128:164
+ const ink=lt?'#52154c':'#093a56'
+ g.save()
+ box(x-w/2,y-h/2,w,h,h/2,gold(y-h/2,h))
+ box(x-w/2+1.6,y-h/2+1.6,w-3.2,h-3.2,h/2-1.6,grad(y-h/2,h,lt?'#a32b65':'#108197',ink,lt?'#3a0d36':'#052842'))
+ if(compact){
+  label(lt?'LT':'RUSH',145,y,12,'#fff2c6',38)
+  label('残り'+rush+'回',215,y,13,'#fff2c6',54)
+ }else{
+  label(lt?'LT':'RUSH',129,y,14,'#ffe19c',41)
+  line(154,y-9,154,y+9,.7,'#ffdc88')
+  label('残り',174,y,14,'#fff6ef',30)
+  label(String(rush),212,y,26,rush<=3?'#ffad86':'#fff399',38)
+  label('回',241,y+1,14,'#fff5de',15)
+ }
+ g.restore()
+}
