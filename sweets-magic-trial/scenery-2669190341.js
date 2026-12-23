@@ -2924,10 +2924,10 @@ modeScreen=function(){
  if(!feature(pendingV))return wait()
  const a=clock-(show.vAt??clock)
  g.save();panel();g.clip();stage(a,true);foilRain(a);wings(a,210,1)
- const w=154+14*ease(a/.85)
- g.drawImage(arts[6],180-w*.50,94,w,w*900/647)
- for(const s of [-1,1])jewelBurst(180+s*91,142,(a-.17)/1.27,76,'#ff77b9',24)
- candyTitle('V',180,252,67+24*(1-ease(a/.38)),a,candyStyle.honey)
+ // V admission can take just one tick. Keep the winning row in place.
+ for(const side of [-1,1])jewelBurst(180+side*91,142,(a-.17)/1.27,76,'#ff77b9',24)
+ candyTitle('V',180,120,48,a,candyStyle.honey)
+ for(let i=0;i<3;i++)drawOne(pendingV,pendingV.seconds,i,+pendingV.digits[i*2],0,{scale:1.08,gap:68,y:204,height:110,open:0,z:0,stretch:1})
  rim(a,foil(a),1);g.restore()
 }
 },{once:true})
