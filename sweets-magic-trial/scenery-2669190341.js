@@ -329,9 +329,10 @@ fxSound=function(){
   const n=Math.round((clock-winningAt-(previous?.kind===5?.84:0))*240)
   if(n===255)playClip('fall',.46)
   if(n===307)playClip('slam',.5,0,.87)
-  payoutSound(n)
-  if(n===955)playClip('glint',.15)
-  if(n===1075)playClip('round',.19)
+  const revealTick=n-(bonus.matchTicks||0)
+  payoutSound(revealTick)
+  if(revealTick===955)playClip('glint',.15)
+  if(revealTick===1075)playClip('round',.19)
  }
  const r=active
  if(!r){
@@ -380,7 +381,15 @@ talk=function(){
    say('right',wait+rightCue,true)
   }else{
    say('right',wait+.03,true)
-   if(!showingLT())say(previous.kind===5?'16':previous.fast?(previous===show.ticket&&show.fired?'R9':'R8'):previous.kind===4?'R4':bonus.digit%2?'13':'14',wait+1.46,true)
+   if(!showingLT()){
+    const id=previous.kind===5?'16':previous.fast?(previous===show.ticket&&show.fired?'R9':'R8'):previous.kind===4?'R4':bonus.digit%2?'13':'14'
+    const delay=Math.max(wait+1.46,voiceWait())
+    say(id,delay,true)
+    if(id==='13'||id==='14'){
+     // Store whole simulation ticks so the reveal, its SE and the saved game agree.
+     bonus.matchTicks=Math.max(0,Math.ceil((clock-winningAt+delay+trackMap['v'+id][1]+.32)*240)-955)
+    }
+   }
   }
  }
  if(priorBonus&&!bonus){
@@ -477,7 +486,7 @@ scoreCue=function(){
   }
   const elapsed=isEntry()?age-16.94:age
   const u=age-(previous?.kind===5?.84:0)
-  const hold=bonus.shown===300?5.32:6.08
+  const hold=(bonus.shown===300?5.32:6.08)+(bonus.matchTicks||0)/240
   const level=talk?.145:isEntry()?.435:.145+.29*ease((u-hold)/.4)
   return ['win','santa',60.8+elapsed,level,bonus]
  }
@@ -1218,6 +1227,21 @@ teaChainLCD=function(){
  }
  g.restore()
 }
+function matchedBonus(t){
+ const reveal=3.98+(bonus.matchTicks||0)/240
+ if(t<1.28)return moneyShow(t)
+ if(t>=reveal)return moneyShow(3.98+(t-reveal))
+ const u=t-1.28,p=ease(u/(reveal-1.28)),settle=ease(u/.38)
+ g.save();panel();g.clip()
+ spellField(t,2,1)
+ portraitScene(resultPhoto,144,342+42*p,-10+19*p,ease(u/.22))
+ rim(t,foil(t),.9)
+ fanLines(t,180,202,.38)
+ spray(u,104,238);spray(u-.88,253,231)
+ duelNumbers(previous,t,218+3*settle,57+3*settle,true)
+ if(!subtitleOn())plaque('払出 '+bonus.earned+'玉　'+bonus.round+' / '+bonus.max+' R',288,158,12)
+ g.restore()
+}
 lcd=function(){
  if(report){resultLCD();return}
  if(teaIntro()){teaChainLCD();zoneOverlay();return}
@@ -1230,7 +1254,10 @@ lcd=function(){
   const lead=previous?.kind===5?.84:0
   if(age<lead){
    g.save();panel();g.clip();filmJackpot(previous.digits.split('-').map(Number),age+.55);g.restore()
-  }else if(age<7.8+lead)moneyShow(age-lead)
+  }else if(age<7.8+lead){
+   if(bonus.matchTicks!=null)matchedBonus(age-lead)
+   else moneyShow(age-lead)
+  }
   else roundPanel()
   return
  }
