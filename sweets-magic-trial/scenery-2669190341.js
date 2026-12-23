@@ -3279,9 +3279,9 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
  #smList .mine{background:#ffebbd}#smBox #smSelf{background:#641534;color:#fff1ba;padding:10px;border-radius:12px;font-size:15px;font-weight:bold}
  #smBox{padding:7px 12px 12px;border:2px solid #f8cd79;box-shadow:inset 0 0 0 3px #fffcf2,0 12px 42px #33061e80}
  #smStats h2{position:relative;isolation:isolate;overflow:hidden;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-right:30%;border-radius:17px;border:2px solid #f7c56a;background:radial-gradient(ellipse at 77% 65%,#ffa9bf 0,transparent 44%),linear-gradient(120deg,#5a0d37,#b12457 66%,#ed6493);box-shadow:inset 0 0 0 2px #fff0ba9c;margin:5px 0 9px}
- #smStats h2:before,#smStats h2:after{content:'✦';position:absolute;color:#fff5a8;font-size:18px;left:1%;top:13%;text-shadow:16px 45px 0 #ffdb84,178px 6px 0 #fff7b2}
+ #smStats h2:before,#smStats h2:after{content:'✦';position:absolute;color:#fff5a8;font-size:18px;left:1%;top:13%;text-shadow:16px 45px 0 #ffdb84,196px 6px 0 #fff7b2}
  #smStats h2:after{left:auto;right:1%;top:55%;font-size:15px}
- #smStats h2 img{position:absolute;right:-2%;top:3px;width:36%;height:auto;filter:drop-shadow(0 1px 2px #85103f66);z-index:-1}
+ #smStats h2 img{position:absolute;right:1%;top:-21px;width:31%;height:auto;filter:drop-shadow(0 1px 2px #85103f66);z-index:-1}
  #smStats h2 small{font:700 10px/1.4 system-ui;letter-spacing:.19em;color:#fff2d2}
  #smStats h2 strong{font:italic 1000 clamp(28px,9vw,39px)/1.15 Georgia,serif;color:#ffe596;text-shadow:0 1px #fffad5,0 3px #8f4107,0 5px 6px #591329}
  #smStats h2 em{font:700 11px/1.5 system-ui;letter-spacing:.26em;color:white}
@@ -3299,7 +3299,7 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
  #smList div.mine{box-shadow:inset 0 0 0 2px #d99122;background:#fff0c6}
  #smBox #smExample{color:#fff;background:#8d214d;font-weight:bold;padding:5px;border-radius:10px}
  #smBox #smList:empty{display:none}
- @media(max-height:720px){#smStats h2{height:76px}#smStats h2 img{width:31%;right:1%}#smBox #smList{max-height:26dvh}}
+ @media(max-height:720px){#smStats h2{height:76px}#smStats h2 img{width:27%;right:2%;top:-21px}#smBox #smList{max-height:26dvh}}
  #smBox #smStatus{color:#96234a}#smBox #smEnd{margin-top:9px}
  `
  document.head.append(css)
