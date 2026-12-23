@@ -3287,11 +3287,12 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
  #smStats h2 em{font:700 11px/1.5 system-ui;letter-spacing:.26em;color:white}
  #smBox #smSelf{background:linear-gradient(125deg,#54112e,#a02355 55%,#54112e) padding-box,linear-gradient(115deg,#af650e,#ffe59b,#fffcda,#dd982d,#fff3bf,#a95a02) border-box;border:3px solid transparent;box-shadow:inset 0 0 0 1px #fff1a3,0 2px 4px #7f223226;border-radius:16px;color:#fff3bc;font-size:16px;font-variant-numeric:tabular-nums}
  #smSelf:before,#smSelf:after{content:'✦';font-size:12px;margin:0 7px;color:#ffdd85}
- #smBox #smList{max-height:min(32dvh,261px);scrollbar-width:thin}
+ #smBox #smList{max-height:min(42dvh,370px);scrollbar-width:thin}
  #smList:not(:empty){border:1px solid #edc999}
- #smList div{grid-template-columns:62px minmax(0,1fr) auto;gap:5px;min-height:43px;padding:4px 8px;color:#66223e;font-variant-numeric:tabular-nums}
+ #smList div{grid-template-columns:62px minmax(0,1fr) auto;gap:5px;min-height:32px;padding:3px 8px;color:#66223e;font-variant-numeric:tabular-nums}
  #smList b{display:flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap}
- #smList b svg{flex:none;width:25px;height:24px}
+ #smList div:is(.medal1,.medal2,.medal3){min-height:47px;font-size:15px;font-weight:700}
+ #smList b svg{flex:none;width:29px;height:26px}
  #smList .medal1{background:linear-gradient(110deg,#ffe9aa,#fff7de 65%,#fff1c9)}
  #smList .medal2{background:linear-gradient(110deg,#e0e8f7,#f7f9ff)}
  #smList .medal3{background:linear-gradient(110deg,#fad5bd,#fff5e8)}
@@ -3299,7 +3300,7 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
  #smList div.mine{box-shadow:inset 0 0 0 2px #d99122;background:#fff0c6}
  #smBox #smExample{color:#fff;background:#8d214d;font-weight:bold;padding:5px;border-radius:10px}
  #smBox #smList:empty{display:none}
- @media(max-height:720px){#smStats h2{height:76px}#smStats h2 img{width:27%;right:2%;top:-21px}#smBox #smList{max-height:26dvh}}
+ @media(max-height:720px){#smStats h2{height:76px}#smStats h2 img{width:27%;right:2%;top:-21px}#smBox #smList{max-height:30dvh}}
  #smBox #smStatus{color:#96234a}#smBox #smEnd{margin-top:9px}
  `
  document.head.append(css)
@@ -3307,11 +3308,11 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
  entry.innerHTML='<button>Xでシェア</button><button>ランキング</button>'
  caption.after(entry)
  const menu=document.createElement('button');menu.className='pick';menu.id='smMenu'
- menu.innerHTML='<strong>ランキング・リザルト</strong><small>TOP100 ／ 前回の結果をシェア</small>'
+ menu.innerHTML='<strong>ランキング・リザルト</strong><small>TOP10 ／ 前回の結果をシェア</small>'
  musicOpen.after(menu)
  const d=document.createElement('dialog');d.id='smBox';d.setAttribute('aria-label','ランキングとリザルト')
  d.innerHTML=`<nav><button id="smBoard">ランキング</button><button id="smLast">リザルト</button></nav>
- <section id="smStats"><h2><img id="smMascot" alt=""><small>SWEETS MAGIC</small><strong>TOP 100</strong><em>ランキング</em></h2><p id="smExample" hidden>表示見本　架空のスコアです</p><nav id="smTabs"><button>連チャン</button><button>一撃出玉</button><button>月間出玉</button></nav>
+ <section id="smStats"><h2><img id="smMascot" alt=""><small>SWEETS MAGIC</small><strong>TOP 10</strong><em>ランキング</em></h2><p id="smExample" hidden>表示見本　架空のスコアです</p><nav id="smTabs"><button>連チャン</button><button>一撃出玉</button><button>月間出玉</button></nav>
  <p id="smWhen"></p><p id="smSelf"></p><div id="smList"></div>
  <p id="smStatus" role="status"></p>
  <form><input aria-label="公開ニックネーム" autocomplete="off" placeholder="ニックネーム" maxlength="12" required><button>参加する</button></form>
@@ -3377,7 +3378,7 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
   return '<svg aria-hidden="true" viewBox="0 0 32 28" stroke-linejoin="round" stroke="'+edge+'" stroke-width="1.35"><path fill="'+base+'" d="M3 7l7 6L16 3l6 10 7-6-3 14H6Z"/><path fill="'+shine+'" stroke="none" d="M5 10l5 5 6-10 6 10 5-5-2 7H7Z"/><g fill="'+shine+'"><circle cx="3" cy="6" r="2"/><circle cx="16" cy="3" r="2.3"/><circle cx="29" cy="6" r="2"/><rect x="5" y="21" width="22" height="4" rx="2"/></g><path fill="#cf2354" d="M16 11l3 4-3 4-3-4Z"/></svg>'
  }
  function mock(){
-  const rows=['いちごミルク','ショコラ','マカロン','あなた','プリン','キャンディ'].map((name,i)=>({name,mine:i===3,pos:i+1,score:[[42,36,29,24,19,16],[41200,35600,27500,21800,15700,12800],[126800,98700,86300,72800,62100,51000]][category][i]}))
+  const rows=['いちごミルク','ショコラ','マカロン','あなた','プリン','キャンディ','モカ','シフォン','ミント','カヌレ'].map((name,i)=>({name,mine:i===3,pos:i+1,score:[[42,36,29,24,19,16,14,12,10,8],[41200,35600,27500,21800,15700,12800,10700,9500,8200,7300],[126800,98700,86300,72800,62100,51000,48900,42500,39100,35600]][category][i]}))
   return {rows,month:'月間',self:4,score:rows[3].score}
  }
  function profile(){
@@ -3392,7 +3393,7 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
   el('Self').textContent=data.self?'あなた　'+data.self+'位　'+score(data.score):'あなた　記録なし'
   const list=el('List');list.replaceChildren();list.scrollTop=0
   if(!data.rows.length)list.textContent='まだ記録がありません'
-  for(const r of data.rows){
+  for(const r of data.rows.slice(0,10)){
    const row=document.createElement('div')
    row.className=(r.pos<=3?'medal'+r.pos:'')+(r.mine?' mine':'')
    for(const [tag,value] of [['b',r.pos+'位'],['span',r.name],['strong',score(r.score)]]){
