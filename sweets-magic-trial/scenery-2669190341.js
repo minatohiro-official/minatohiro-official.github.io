@@ -2142,15 +2142,15 @@ function goldBurst(t){
 }
 
 // Same pre-reach timeline for highlights, small reels and the FX bus.
-let spinBuffer,fetching
+let spinBuffer,fetching,retrySpinAt=0
 function loadSpinFX(){
- if(!fetching)fetching=fetch('./spin-fx-becfe5c2.mp3').then(r=>{
+ if(!fetching&&performance.now()>=retrySpinAt)fetching=fetch('./spin-fx-becfe5c2.mp3').then(r=>{
   if(!r.ok)throw Error('spin fx')
   return r.arrayBuffer()
  }).then(bytes=>{
   const ctx=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,1,48000)
   return new Promise((ok,fail)=>ctx.decodeAudioData(bytes,ok,fail))
- }).then(buf=>spinBuffer=buf).catch(()=>{fetching=null})
+ }).then(buf=>spinBuffer=buf).catch(()=>{fetching=null;retrySpinAt=performance.now()+5000})
  return fetching
 }
 loadSpinFX()
@@ -4040,7 +4040,16 @@ document.addEventListener('DOMContentLoaded',function sweetsRecords(){
    list.append(row)
   }
  }
+ // Do not post the same pending run when a tab refresh overlaps auto-sync.
+ let writing=null
  async function query(tab,send){
+  if(!send)return requestBoard(tab,false)
+  while(writing)await writing.catch(()=>{})
+  if(!state.name||sample)return requestBoard(tab,false)
+  const job=writing=requestBoard(tab,true)
+  try{return await job}finally{if(writing===job)writing=null}
+ }
+ async function requestBoard(tab,send){
   const pack=send?state.pending.slice(0,25):[]
   const response=await fetch('https://sqtgtzouaodytpkapmqn.supabase.co/rest/v1/rpc/sweets_trial_board',{
    method:'POST',headers:{apikey:'sb_publishable_nJIR_zrTyJArCVLRjlrQfQ__wvnmUag','Content-Type':'application/json'},
@@ -4206,4 +4215,56 @@ document.addEventListener('DOMContentLoaded',function glassMiss(){
   g.globalAlpha=ease(sat(Math.min((t-1.21)/.415,(2.42-t)/.38)))
   g.fillStyle='#000';g.fillRect(32,55,300,320);g.restore()
  }
+},{once:true})
+
+// Keep startup independent of the optional portrait script that follows this one.
+if(!window.sweetsResultPortrait){
+ const fallback='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/%3E'
+ window.sweetsResultPortrait=fallback
+ document.addEventListener('DOMContentLoaded',()=>{
+  if(window.sweetsResultPortrait===fallback&&typeof resultPhoto!=='undefined'){
+   window.sweetsResultPortrait=arts[4].src
+   resultPhoto.src=arts[4].src
+  }
+ },{once:true})
+}
+document.addEventListener('DOMContentLoaded',function sweetHelp(){
+ const anchor=document.getElementById('musicOpen')
+ if(!anchor)return
+ const link=document.createElement('button'),panel=document.createElement('dialog')
+ link.type='button';link.className='pick';link.id='smHelpLink'
+ link.innerHTML='<strong>遊び方</strong><small>打ち方・ステージ・大当たりの流れ</small>'
+ link.setAttribute('aria-haspopup','dialog')
+ panel.id='smHelp';panel.setAttribute('aria-labelledby','smHelpTitle')
+ panel.innerHTML=`<style>
+ #musicOpen[hidden]~#smHelpLink{display:none!important}
+ #smHelp{width:min(94vw,410px);padding:0;overflow:hidden}
+ #smHelp[open]{display:flex;flex-direction:column}
+ #smHelp h2{margin:15px 0 10px;font-size:19px}
+ #smHelp article{overflow:auto;overscroll-behavior:contain;padding:0 15px 8px;line-height:1.65;font-size:14px;touch-action:pan-y;color:#592137;text-align:left}
+ #smHelp section{background:#fffaf5;padding:12px 13px;border-radius:15px;margin:0 0 9px}
+ #smHelp h3{font-size:15px;color:#96234b;margin-bottom:4px}
+ #smHelp p+p{margin-top:7px}
+ #smHelp button{flex:none;width:calc(100% - 30px);margin:3px 15px 13px;background:#88244c;color:white;border-radius:22px}
+ </style><h2 id="smHelpTitle">遊び方</h2>
+ <article tabindex="0">
+ <section><h3>まずは左打ち</h3>
+ <p>右下のハンドルをタップして連射開始。「停止」で止め、「連射」で再開します。中央のスタートに入ると図柄が回転。保留は変動中を含めて最大4個です。</p>
+ <p>持ち玉がなくなると1,000発を自動補充します。</p></section>
+ <section><h3>大当たりしたら右打ち</h3>
+ <p>上の「右打ち」をタップ。V入賞の案内が出たら、入賞するまで右打ちを続けてください。</p>
+ <p><b>通常時　約1/99.9</b><br>基本は300発のあとスイーツ決戦へ。まれに1,500発でLTへ直行します。</p>
+ <p><b>スイーツ決戦　1/2.2</b><br>GOに3個入ると1回の決戦が始まります。成功で500発を獲得し、RUSHへ。</p>
+ <p><b>RUSH　45回・1/38</b><br>当たりの9％で1,500発を獲得し、LTへ。残りの91％は500発でRUSH継続です。</p>
+ <p><b>LT　70回・1/38</b><br>当たりで500～3,000発。RUSH・LTの最終変動後は、残っている保留で復活することも。左打ちの案内に戻ったら通常プレイを続けられます。</p></section>
+ <section><h3>6つのステージの見どころ</h3>
+ <p>ケーキショップ、しぃのカフェ、キャンディランド、チョコレート工場では、お菓子やラテの仕上がりに注目。工場でPUSHが出たら、ボタンでラインを止めてみよう。</p>
+ <p>夜のスイーツ王国では星がハートを描けるか、魔法のお城では扉が開くかに注目です。PUSHを押さなくても抽選結果は変わりません。</p></section>
+ <section><h3>続きから遊ぶ・記録を残す</h3>
+ <p>通常プレイはブラウザに自動保存。次回は同じ端末・ブラウザで「続きから遊ぶ」を選び、発射を再開してください。演出体験への切り替えで通常プレイの進行はリセットされます。</p>
+ <p>「ランキング・リザルト」で前回の結果画像を保存・共有できます。ランキングは任意参加。公開ニックネームを登録すると、以降の確定結果も自動送信されます。停止しても登録済みの順位は残ります。</p></section>
+ </article><button type="button">設定に戻る</button>`
+ document.body.append(panel);anchor.after(link)
+ link.onclick=()=>{panel.showModal();panel.querySelector('article').scrollTop=0}
+ panel.querySelector('button').onclick=()=>panel.close()
 },{once:true})
